@@ -1,10 +1,12 @@
 import prisma from "../config/prisma.js";
+import { inngest } from "../inngest/index.js";
 
 // Create task
 export const createTask = async (req, res) => {
     try {
         const { userId } = await req.auth();
         const { projectId, title, description, type, status, priority, assigneeId, due_date } = req.body;
+        const origin = req.get("origin");
 
         const project = await prisma.project.findUnique({
             where: { id: projectId },
@@ -34,9 +36,15 @@ export const createTask = async (req, res) => {
                 priority,
                 assigneeId,
                 status,
-                due_date
+                due_date: new Date(due_date)
             }
-        });
+        })
+        await inngest.send({
+            name: "app/task.assigned",
+            data:{
+                taskId: task.id, origin 
+            }
+        })
 
         res.status(201).json({ task, message: "Task created successfully" });
     } catch (error) {
