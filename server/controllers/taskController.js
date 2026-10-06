@@ -7,6 +7,11 @@ export const createTask = async (req, res) => {
         const { userId } = await req.auth();
         const { projectId, title, description, type, status, priority, assigneeId, due_date } = req.body;
         const origin = req.get("origin");
+        const dueDate = new Date(due_date);
+
+        if (!due_date || Number.isNaN(dueDate.getTime())) {
+            return res.status(400).json({ message: "A valid due date is required" });
+        }
 
         const project = await prisma.project.findUnique({
             where: { id: projectId },
@@ -36,7 +41,7 @@ export const createTask = async (req, res) => {
                 priority,
                 assigneeId,
                 status,
-                due_date: new Date(due_date)
+                due_date: dueDate
             }
         })
         await inngest.send({

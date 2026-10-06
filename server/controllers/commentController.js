@@ -9,8 +9,11 @@ export const addComment = async (req, res) => {
         // check if user is projectmember
         const task = await prisma.task.findUnique({
             where: { id: taskId }
-    })
-    
+        });
+
+        if (!task) {
+            return res.status(404).json({ message: "Task not found" });
+        }
 
             const project = await prisma.project.findUnique({
                 where: {id: task.projectId},
@@ -29,10 +32,12 @@ export const addComment = async (req, res) => {
                 return res.status(403).json({message: "You are not member of this project" });  
             }
 
-            await prisma.comment.create({
+            const comment = await prisma.comment.create({
                 data: {taskId, content, userId},
                 include: {user: true}
-            })
+            });
+
+            res.status(201).json({ comment, message: "Comment added successfully" });
         
     } catch (error) {
             console.log(error);

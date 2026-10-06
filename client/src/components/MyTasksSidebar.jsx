@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react';
 import { CheckSquareIcon, ChevronDownIcon, ChevronRightIcon } from 'lucide-react';
 import { useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
+import { useUser } from '@clerk/clerk-react';
 
 function MyTasksSidebar() {
 
-    const user = { id: 'user_1' }
+    const {user} = useUser()
+
 
     const { currentWorkspace } = useSelector((state) => state.workspace);
     const [showMyTasks, setShowMyTasks] = useState(false);
@@ -26,7 +28,7 @@ function MyTasksSidebar() {
         }
     };
 
-    useEffect(() => {
+    const fetchUserTasks =() => {
         const userId = user?.id || '';
         if (!userId || !currentWorkspace) return;
         const currentWorkspaceTasks = currentWorkspace.projects.flatMap((project) => {
@@ -34,8 +36,12 @@ function MyTasksSidebar() {
         });
 
         setMyTasks(currentWorkspaceTasks);
-    }, [currentWorkspace, user?.id]);
+    } 
+    useEffect(() => {
+        fetchUserTasks()
+    },[currentWorkspace])
 
+            
     return (
         <div className="mt-6 px-3">
             <button

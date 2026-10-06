@@ -2,8 +2,17 @@ import { format } from "date-fns";
 import { Plus, Save } from "lucide-react";
 import { useEffect, useState } from "react";
 import AddProjectMember from "./AddProjectMember";
+import { useDispatch } from "react-redux";
+import toast from "react-hot-toast";
+import { fetchWorkspaces } from "../features/workspaceSlice";
+import { useAuth } from "@clerk/clerk-react";
+import api from "../configs/api";
 
 export default function ProjectSettings({ project }) {
+
+    const dispatch = useDispatch()
+    const {getToken} = useAuth()
+
 
     const [formData, setFormData] = useState({
         name: "New Website Launch",
@@ -20,6 +29,21 @@ export default function ProjectSettings({ project }) {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        setIsSubmitting(true)
+        toast.loading("Saving...")
+        try {
+            const token = await getToken();
+            const {data} = await api.put('/api/projects', formData, {headers: {Authorization: `Bearer ${token}`}})
+            setIsDialogOpen(false)
+            dispatch(fetchWorkspaces({getToken}))
+            toast.success(data.message)
+        } catch (error) {
+            toast.dismissAll();
+            toast.error(error?.response?.data?.message || error.message)
+            
+        }finally{
+            setIsSubmitting(false)
+        }
 
     };
 
@@ -41,21 +65,21 @@ export default function ProjectSettings({ project }) {
                 <form onSubmit={handleSubmit} className="space-y-4">
                     {/* Name */}
                     <div className="space-y-2">
-                        <label className={labelClasses}>Project Name</label>
-                        <input value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} className={inputClasses} required />
+                        <label htmlFor="project-name" className={labelClasses}>Project Name</label>
+                        <input id="project-name" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} className={inputClasses} required />
                     </div>
 
                     {/* Description */}
                     <div className="space-y-2">
-                        <label className={labelClasses}>Description</label>
-                        <textarea value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} className={inputClasses + " h-24"} />
+                        <label htmlFor="project-description" className={labelClasses}>Description</label>
+                        <textarea id="project-description" value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} className={inputClasses + " h-24"} />
                     </div>
 
                     {/* Status & Priority */}
                     <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-2">
-                            <label className={labelClasses}>Status</label>
-                            <select value={formData.status} onChange={(e) => setFormData({ ...formData, status: e.target.value })} className={inputClasses} >
+                            <label htmlFor="project-status" className={labelClasses}>Status</label>
+                            <select id="project-status" value={formData.status} onChange={(e) => setFormData({ ...formData, status: e.target.value })} className={inputClasses} >
                                 <option value="PLANNING">Planning</option>
                                 <option value="ACTIVE">Active</option>
                                 <option value="ON_HOLD">On Hold</option>
@@ -65,8 +89,8 @@ export default function ProjectSettings({ project }) {
                         </div>
 
                         <div className="space-y-2">
-                            <label className={labelClasses}>Priority</label>
-                            <select value={formData.priority} onChange={(e) => setFormData({ ...formData, priority: e.target.value })} className={inputClasses} >
+                            <label htmlFor="project-priority" className={labelClasses}>Priority</label>
+                            <select id="project-priority" value={formData.priority} onChange={(e) => setFormData({ ...formData, priority: e.target.value })} className={inputClasses} >
                                 <option value="LOW">Low</option>
                                 <option value="MEDIUM">Medium</option>
                                 <option value="HIGH">High</option>
@@ -77,19 +101,19 @@ export default function ProjectSettings({ project }) {
                     {/* Timeline */}
                     <div className="space-y-4 grid grid-cols-2 gap-4">
                         <div className="space-y-2">
-                            <label className={labelClasses}>Start Date</label>
-                            <input type="date" value={format(formData.start_date, "yyyy-MM-dd")} onChange={(e) => setFormData({ ...formData, start_date: new Date(e.target.value) })} className={inputClasses} />
+                            <label htmlFor="project-start-date" className={labelClasses}>Start Date</label>
+                            <input id="project-start-date" type="date" value={format(formData.start_date, "yyyy-MM-dd")} onChange={(e) => setFormData({ ...formData, start_date: new Date(e.target.value) })} className={inputClasses} />
                         </div>
                         <div className="space-y-2">
-                            <label className={labelClasses}>End Date</label>
-                            <input type="date" value={format(formData.end_date, "yyyy-MM-dd")} onChange={(e) => setFormData({ ...formData, end_date: new Date(e.target.value) })} className={inputClasses} />
+                            <label htmlFor="project-end-date" className={labelClasses}>End Date</label>
+                            <input id="project-end-date" type="date" value={format(formData.end_date, "yyyy-MM-dd")} onChange={(e) => setFormData({ ...formData, end_date: new Date(e.target.value) })} className={inputClasses} />
                         </div>
                     </div>
 
                     {/* Progress */}
                     <div className="space-y-2">
-                        <label className={labelClasses}>Progress: {formData.progress}%</label>
-                        <input type="range" min="0" max="100" step="5" value={formData.progress} onChange={(e) => setFormData({ ...formData, progress: Number(e.target.value) })} className="w-full accent-blue-500 dark:accent-blue-400" />
+                        <label htmlFor="project-progress" className={labelClasses}>Progress: {formData.progress}%</label>
+                        <input id="project-progress" type="range" min="0" max="100" step="5" value={formData.progress} onChange={(e) => setFormData({ ...formData, progress: Number(e.target.value) })} className="w-full accent-blue-500 dark:accent-blue-400" />
                     </div>
 
                     {/* Save Button */}
@@ -115,8 +139,8 @@ export default function ProjectSettings({ project }) {
                     {/* Member List */}
                     {project.members.length > 0 && (
                         <div className="space-y-2 mt-2 max-h-32 overflow-y-auto">
-                            {project.members.map((member, index) => (
-                                <div key={index} className="flex items-center justify-between px-3 py-2 rounded dark:bg-zinc-800 text-sm text-zinc-900 dark:text-zinc-300" >
+                            {project.members.map((member) => (
+                                <div key={member.id} className="flex items-center justify-between px-3 py-2 rounded dark:bg-zinc-800 text-sm text-zinc-900 dark:text-zinc-300" >
                                     <span> {member?.user?.email || "Unknown"} </span>
                                     {project.team_lead === member.user.id && <span className="px-2 py-0.5 rounded-xs ring ring-zinc-200 dark:ring-zinc-600">Team Lead</span>}
                                 </div>
