@@ -7,6 +7,9 @@ import { serve } from "inngest/express";
 import { inngest, functions } from "./inngest/index.js"
 import { protect } from './middlewares/authMiddleware.js';
 import commentRouter from './routes/commentRouter.js';
+import workspaceRouter from './routes/workspaceRoutes.js';
+import projectRouter from './routes/projectRoutes.js';
+import taskRouter from './routes/taskRoutes.js';
 
 const app = express();
 
