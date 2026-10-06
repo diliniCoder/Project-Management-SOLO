@@ -5,6 +5,8 @@ import { clerkMiddleware } from '@clerk/express'
 import { prisma } from './config/prisma.js';
 import { serve } from "inngest/express";
 import { inngest, functions } from "./inngest/index.js"
+import { protect } from './middlewares/authMiddleware.js';
+import commentRouter from './routes/commentRouter.js';
 
 const app = express();
 
@@ -35,6 +37,12 @@ app.use(
 app.use(clerkMiddleware());
 app.get('/', (req, res) => res.send('Server is live!'));
 app.use("/api/inngest", serve({ client: inngest, functions }));
+
+// Routes
+app.use("/api/workspaces",protect, workspaceRouter)
+app.use("/api/projects", protect, projectRouter)
+app.use("/api/tasks", protect, taskRouter)
+app.use("/api/comments", protect, commentRouter)
 
 
 const PORT = process.env.PORT || 5000;
