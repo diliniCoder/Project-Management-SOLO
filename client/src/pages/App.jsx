@@ -1,11 +1,11 @@
 import { Routes, Route } from "react-router-dom";
-import Layout from "./pages/Layout";
+import Layout from "./Layout";
 import { Toaster } from "react-hot-toast";
-import Dashboard from "./pages/Dashboard";
-import Projects from "./pages/Projects";
-import Team from "./pages/Team";
-import ProjectDetails from "./pages/ProjectDetails";
-import TaskDetails from "./pages/TaskDetails";
+import Dashboard from "./Dashboard";
+import Projects from "./Projects";
+import Team from "./Team";
+import ProjectDetails from "./ProjectDetails";
+import TaskDetails from "./TaskDetails";
 
 const App = () => {
     return (
