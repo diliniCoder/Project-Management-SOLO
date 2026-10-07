@@ -4,8 +4,9 @@ import Sidebar from '../components/Sidebar'
 import { Outlet } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
 import { loadTheme } from '../features/themeSlice'
+import { fetchWorkspaces } from '../features/workspaceSlice'
 import { Loader2Icon } from 'lucide-react'
-import {useUser, SignIn, CreateOrganization} from '@clerk/clerk-react'
+import {useUser, useAuth, SignIn, CreateOrganization} from '@clerk/clerk-react'
 
 const Layout = () => {
     const [isSidebarOpen, setIsSidebarOpen] = useState(false)
@@ -17,14 +18,14 @@ const Layout = () => {
     // Initial load of theme
     useEffect(() => {
         dispatch(loadTheme())
-    }, [])
+    }, [dispatch])
 
     // Initial load of workspaces
     useEffect(() => {
         if (isLoaded && user && workspaces.length === 0) {
             dispatch(fetchWorkspaces({getToken}))
         }
-    }, [user, isLoaded])
+    }, [dispatch, getToken, isLoaded, user, workspaces.length])
 
     if(!user){
         return(
