@@ -109,10 +109,13 @@ export function PlanTable({ rows, plan, editable, onChange }) {
 
 // ---------- WBS ----------
 export function WbsTree({ rows, projectName, totalDays }) {
+    // Saved tasks carry their WBS code ("5.2"), so two plans with a phase of the same name stay apart.
+    // A new draft has no codes yet and is grouped by phase name.
     const phases = [];
     for (const r of rows) {
-        let p = phases.find((x) => x.name === r.phase);
-        if (!p) phases.push((p = { name: r.phase, tasks: [] }));
+        const key = r.wbs ? `wbs-${r.wbs.split(".")[0]}` : r.phase;
+        let p = phases.find((x) => x.key === key);
+        if (!p) phases.push((p = { key, no: r.wbs ? r.wbs.split(".")[0] : null, name: r.phase, tasks: [] }));
         p.tasks.push(r);
     }
     return (
@@ -124,15 +127,15 @@ export function WbsTree({ rows, projectName, totalDays }) {
             </div>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {phases.map((p, i) => (
-                    <div key={p.name} className="rounded-lg border border-zinc-200 dark:border-zinc-800">
+                    <div key={p.key} className="rounded-lg border border-zinc-200 dark:border-zinc-800">
                         <div className="flex items-baseline justify-between border-b border-zinc-200 bg-zinc-50 px-3 py-2 dark:border-zinc-800 dark:bg-zinc-900">
-                            <span className="font-medium">{i + 1}. {p.name}</span>
+                            <span className="font-medium">{p.no ?? i + 1}. {p.name}</span>
                             <span className="text-xs text-zinc-500">{p.tasks.reduce((a, t) => a + t.durationDays, 0)} task-days</span>
                         </div>
                         <ul className="divide-y divide-zinc-100 text-sm dark:divide-zinc-800">
                             {p.tasks.map((t, j) => (
                                 <li key={t.id} className="flex items-start gap-2 px-3 py-1.5">
-                                    <span className="font-mono text-xs text-zinc-400 pt-0.5">{i + 1}.{j + 1}</span>
+                                    <span className="font-mono text-xs text-zinc-400 pt-0.5">{t.wbs ?? `${i + 1}.${j + 1}`}</span>
                                     <span className="flex-1">{t.title}</span>
                                     <span className={`text-xs ${t.critical ? "text-red-600 dark:text-red-400" : "text-zinc-500"}`}>{t.durationDays}d</span>
                                 </li>

@@ -36,32 +36,48 @@ export default function AIPlanGenerator({ project }) {
     const [view, setView] = useState("list");
     const [busy, setBusy] = useState(""); // "", "generate", "schedule", "apply", "load"
     const [saved, setSaved] = useState(false); // showing the plan already stored in the project
+    const [handMade, setHandMade] = useState(0); // project tasks that were not added from an AI plan
     const auth = async () => ({ headers: { Authorization: `Bearer ${await getToken()}` } });
 
-    // Show the project's existing tasks as a network/Gantt when it already has them.
+    // Loads the schedule of the tasks added from AI plans. Hand-made tasks are not part of it;
+    // a project with only hand-made tasks has no saved plan, so the generator is shown instead.
+    const loadSaved = async (isStopped = () => false) => {
+        setBusy("load");
+        try {
+            const { data } = await api.get(`/api/plan/${project.id}`, await auth());
+            if (isStopped()) return;
+            setHandMade(data.handMadeTasks || 0);
+            if (data.schedule) {
+                setPlan(data.plan);
+                setSchedule(data.schedule);
+                if (data.startDate) setStartDate(data.startDate);
+                setProblems([]);
+                setSaved(true);
+                setView("gantt");
+            }
+        } catch (err) {
+            if (!isStopped()) toast.error(errorText(err));
+        } finally {
+            if (!isStopped()) setBusy("");
+        }
+    };
+
     useEffect(() => {
         if (!hasTasks) return;
         let stop = false;
-        (async () => {
-            setBusy("load");
-            try {
-                const { data } = await api.get(`/api/plan/${project.id}`, await auth());
-                if (!stop && data.schedule) {
-                    setPlan(data.plan);
-                    setSchedule(data.schedule);
-                    if (data.startDate) setStartDate(data.startDate);
-                    setSaved(true);
-                    setView("gantt");
-                }
-            } catch (err) {
-                if (!stop) toast.error(errorText(err));
-            } finally {
-                if (!stop) setBusy("");
-            }
-        })();
+        loadSaved(() => stop);
         return () => { stop = true; };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [project.id, hasTasks]);
+
+    // Leave the saved schedule and draft another plan; it is added after the existing phases.
+    const startAnotherPlan = () => {
+        setPlan(null);
+        setSchedule(null);
+        setProblems([]);
+        setSaved(false);
+        setView("list");
+    };
 
     const generate = async () => {
         setBusy("generate");
@@ -106,8 +122,8 @@ export default function AIPlanGenerator({ project }) {
         try {
             const { data } = await api.post("/api/plan/apply", { projectId: project.id, plan, startDate }, await auth());
             toast.success(data.message);
-            setSaved(true);
             dispatch(fetchWorkspaces({ getToken }));
+            await loadSaved(); // show every planned task of the project, not only this draft
         } catch (err) {
             if (err?.response?.data?.errors) setProblems(err.response.data.errors);
             toast.error(errorText(err));
@@ -129,6 +145,12 @@ export default function AIPlanGenerator({ project }) {
                         <SparklesIcon className="size-4 text-blue-500" />
                         <h2 className="font-medium">Plan this project with AI</h2>
                     </div>
+                    {hasTasks && (
+                        <p className="mb-3 rounded bg-blue-50 px-3 py-2 text-sm text-blue-900 dark:bg-blue-950/40 dark:text-blue-200">
+                            This project already has tasks. A new plan is added next to them, numbered after any existing plan phases.
+                            Tasks added by hand stay as they are and are not part of the AI schedule.
+                        </p>
+                    )}
                     <label htmlFor="plan-definition" className="text-sm text-zinc-600 dark:text-zinc-400">
                         Project definition: goal, scope, main features, constraints
                     </label>
@@ -182,7 +204,19 @@ export default function AIPlanGenerator({ project }) {
                                 Add {plan.tasks.length} tasks to project
                             </button>
                         )}
-                        {saved && <span className="rounded bg-emerald-100 px-2 py-1 text-xs text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300">Schedule of the project's saved tasks</span>}
+                        {saved && (
+                            <div className="flex flex-wrap items-center gap-2">
+                                <span className="rounded bg-emerald-100 px-2 py-1 text-xs text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300">
+                                    Schedule of the tasks added from AI plans
+                                </span>
+                                {isLead && (
+                                    <button type="button" onClick={startAnotherPlan} disabled={!!busy}
+                                        className="flex items-center gap-2 rounded border border-blue-500 px-3 py-1.5 text-sm text-blue-600 hover:bg-blue-50 disabled:opacity-50 dark:text-blue-400 dark:hover:bg-blue-950/40">
+                                        <SparklesIcon className="size-4" /> Add another plan
+                                    </button>
+                                )}
+                            </div>
+                        )}
                     </div>
 
                     {/* View switcher */}
@@ -204,6 +238,7 @@ export default function AIPlanGenerator({ project }) {
                     <p className="text-xs text-zinc-500">
                         Red = critical path (any delay there delays the whole project). Slack = days a task can slip without moving the finish date.
                         Days are calendar days counted from the start date.
+                        {saved && handMade > 0 && ` ${handMade} task${handMade === 1 ? " was" : "s were"} added by hand and ${handMade === 1 ? "is" : "are"} not part of this schedule (see the Tasks tab).`}
                     </p>
                 </div>
             )}

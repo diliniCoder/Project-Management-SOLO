@@ -5,6 +5,7 @@ import { HttpError } from "../lib/validation.js";
 import { computeSchedule } from "../planning/cpm.js";
 import { validatePlan } from "../planning/validate.js";
 import { draftPlan } from "../planning/llm.js";
+import { compareWbs, nextPhaseNumber } from "../planning/wbs.js";
 
 // Each user may ask the AI for at most 10 plans an hour (protects the API key's quota).
 const GENERATIONS_PER_HOUR = 10;
@@ -70,11 +71,14 @@ export const applyPlan = async (req, res) => {
     const timing = new Map(schedule.tasks.map((t) => [t.id, t]));
 
     // Phases become WBS level 1 (1, 2, 3 ...), tasks level 2 (1.1, 1.2 ...).
+    // A project can get more than one plan: numbering continues after the phases it already has.
+    const existing = await prisma.task.findMany({ where: { projectId, wbs_code: { not: null } }, select: { wbs_code: true } });
+    const firstPhase = nextPhaseNumber(existing.map((t) => t.wbs_code));
     const phaseNo = new Map();
     const countInPhase = new Map();
     const dbId = new Map();
     const taskRows = checked.plan.tasks.map((t) => {
-        if (!phaseNo.has(t.phase)) phaseNo.set(t.phase, phaseNo.size + 1);
+        if (!phaseNo.has(t.phase)) phaseNo.set(t.phase, firstPhase + phaseNo.size);
         const n = (countInPhase.get(t.phase) || 0) + 1;
         countInPhase.set(t.phase, n);
         const id = randomUUID();
@@ -115,19 +119,24 @@ export const applyPlan = async (req, res) => {
 export const getProjectPlan = async (req, res) => {
     const userId = await currentUserId(req);
     const { project } = await projectAccess(req.params.projectId, userId, {
-        tasks: { include: { predecessors: true }, orderBy: [{ wbs_code: "asc" }, { createdAt: "asc" }] },
+        tasks: { include: { predecessors: true }, orderBy: { createdAt: "asc" } },
     });
 
-    const tasks = project.tasks.map((t) => {
+    // Only tasks added from an AI plan (they have a WBS code) belong in the schedule.
+    // Hand-made tasks have no duration or dependencies, so scheduling them would show made-up numbers.
+    const planned = project.tasks.filter((t) => t.wbs_code).sort((a, b) => compareWbs(a.wbs_code, b.wbs_code));
+    const handMadeTasks = project.tasks.length - planned.length;
+
+    const tasks = planned.map((t) => {
         const fallback = t.start_date ? Math.round((t.due_date - t.start_date) / 86400000) + 1 : 1;
-        return { id: t.id, title: t.title, phase: t.phase || "General", status: t.status, durationDays: Math.max(1, t.duration_days || fallback) };
+        return { id: t.id, title: t.title, phase: t.phase || "General", wbs: t.wbs_code, status: t.status, durationDays: Math.max(1, t.duration_days || fallback) };
     });
     const inProject = new Set(tasks.map((t) => t.id));
-    const dependencies = project.tasks.flatMap((t) =>
+    const dependencies = planned.flatMap((t) =>
         t.predecessors.filter((p) => inProject.has(p.predecessorId)).map((p) => ({ before: p.predecessorId, after: t.id })),
     );
-    const start = project.tasks.map((t) => t.start_date).filter(Boolean).sort((a, b) => a - b)[0];
+    const start = planned.map((t) => t.start_date).filter(Boolean).sort((a, b) => a - b)[0];
     const startDate = (start || project.start_date)?.toISOString().slice(0, 10);
     const schedule = tasks.length ? computeSchedule(tasks, dependencies, startDate) : null;
-    res.json({ plan: { tasks, dependencies }, schedule, startDate });
+    res.json({ plan: { tasks, dependencies }, schedule, startDate, handMadeTasks });
 };
