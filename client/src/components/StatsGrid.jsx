@@ -1,8 +1,10 @@
 import { FolderOpen, CheckCircle, Users, AlertTriangle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useSelector } from "react-redux";
+import { useUser } from "@clerk/clerk-react";
 
 export default function StatsGrid() {
+    const { user } = useUser();
     const currentWorkspace = useSelector(
         (state) => state?.workspace?.currentWorkspace || null
     );
@@ -52,30 +54,33 @@ export default function StatsGrid() {
 
     useEffect(() => {
         if (currentWorkspace) {
+            const now = new Date();
             setStats({
                 totalProjects: currentWorkspace.projects.length,
                 activeProjects: currentWorkspace.projects.filter(
                     (p) => p.status !== "CANCELLED" && p.status !== "COMPLETED"
                 ).length,
-                completedProjects: currentWorkspace.projects
-                    .filter((p) => p.status === "COMPLETED")
-                    .reduce((acc, project) => acc + project.tasks.length, 0),
+                completedProjects: currentWorkspace.projects.filter(
+                    (p) => p.status === "COMPLETED"
+                ).length,
+                // Tasks assigned to the signed-in user (not the workspace owner).
                 myTasks: currentWorkspace.projects.reduce(
+                    (acc, project) =>
+                        acc + project.tasks.filter((t) => t.assigneeId === user?.id).length,
+                    0
+                ),
+                // due_date arrives as text, so turn it into a date; finished tasks are never overdue.
+                overdueIssues: currentWorkspace.projects.reduce(
                     (acc, project) =>
                         acc +
                         project.tasks.filter(
-                            (t) => t.assignee?.email === currentWorkspace.owner.email
+                            (t) => t.due_date && new Date(t.due_date) < now && t.status !== "DONE"
                         ).length,
-                    0
-                ),
-                overdueIssues: currentWorkspace.projects.reduce(
-                    (acc, project) =>
-                        acc + project.tasks.filter((t) => t.due_date < new Date()).length,
                     0
                 ),
             });
         }
-    }, [currentWorkspace]);
+    }, [currentWorkspace, user?.id]);
 
     return (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 my-9">
