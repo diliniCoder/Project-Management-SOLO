@@ -6,3 +6,6 @@ node_modules/
 generated/
 client/dist/
 .vscode/mcp.json
+# Reports stay on this computer only (never in the public repo)
+docs/*.docx
+docs/*.pdf
