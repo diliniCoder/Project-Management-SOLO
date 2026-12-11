@@ -7,6 +7,12 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* PlanWise brand colour (bg-brand, text-brand, ...). Clerk's colorPrimary in main.jsx uses the same value. */
+@theme {
+    --color-brand: #1e3a8a;
+    --color-brand-dark: #172554;
+}
+
 .no-scrollbar::-webkit-scrollbar {
     display: none;
 }

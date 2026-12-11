@@ -16,7 +16,7 @@ throw new Error('Missing Publishable Key')
 
 createRoot(document.getElementById('root')).render(
     <BrowserRouter>
-    <ClerkProvider publishableKey={PUBLISHABLE_KEY}>
+    <ClerkProvider publishableKey={PUBLISHABLE_KEY} appearance={{ variables: { colorPrimary: '#1e3a8a' } }}>
         <Provider store={store}>
                 <App />
             </Provider>
