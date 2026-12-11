@@ -1,7 +1,7 @@
 import { SignInButton, SignUpButton } from '@clerk/clerk-react'
 import { Sparkles, Route, UsersRound, Github, ArrowRight } from 'lucide-react'
 
-const REPO_URL = 'https://github.com/diliniCoder/Project-Management-SOLO'
+const GITHUB_URL = 'https://github.com/diliniCoder'
 
 const features = [
     {
@@ -120,9 +120,9 @@ const Landing = () => {
             <footer className='border-t border-gray-200 bg-white'>
                 <div className='max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 px-5 sm:px-8 py-6 text-sm text-gray-600'>
                     <p>Built by Dilini Sewwandi</p>
-                    <a href={REPO_URL} target='_blank' rel='noopener noreferrer' className='inline-flex items-center gap-2 rounded hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand'>
+                    <a href={GITHUB_URL} target='_blank' rel='noopener noreferrer' className='inline-flex items-center gap-2 rounded hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand'>
                         <Github className='size-4' aria-hidden='true' />
-                        View on GitHub
+                        GitHub profile
                     </a>
                 </div>
             </footer>
