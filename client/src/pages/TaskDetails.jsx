@@ -17,6 +17,7 @@ const TaskDetails = () => {
     const [project, setProject] = useState(null);
     const [comments, setComments] = useState([]);
     const [newComment, setNewComment] = useState("");
+    const [isPosting, setIsPosting] = useState(false);
     const [loading, setLoading] = useState(true);
     const { currentWorkspace } = useSelector((state) => state.workspace);
 
@@ -57,8 +58,9 @@ const TaskDetails = () => {
     }, [getToken, task, taskId]);
 
     const handleAddComment = async () => {
-        if (!newComment.trim()) return;
+        if (!newComment.trim() || isPosting) return;
 
+        setIsPosting(true);
         try {
             toast.loading("Adding comment...");
             const token = await getToken();
@@ -77,6 +79,8 @@ const TaskDetails = () => {
             toast.dismissAll();
             toast.error(error?.response?.data?.message || error.message);
             console.error(error);
+        } finally {
+            setIsPosting(false);
         }
     };
 
@@ -121,8 +125,8 @@ const TaskDetails = () => {
                             className="w-full dark:bg-zinc-800 border border-gray-300 dark:border-zinc-700 rounded-md p-2 text-sm text-gray-900 dark:text-zinc-200 resize-none focus:outline-none focus:ring-1 focus:ring-blue-600"
                             rows={3}
                         />
-                        <button type="button" onClick={handleAddComment} className="bg-gradient-to-l from-blue-500 to-blue-600 transition-colors text-white text-sm px-5 py-2 rounded">
-                            Post
+                        <button type="button" onClick={handleAddComment} disabled={isPosting} className="bg-gradient-to-l from-blue-500 to-blue-600 transition-colors text-white text-sm px-5 py-2 rounded disabled:opacity-50">
+                            {isPosting ? "Posting..." : "Post"}
                         </button>
                     </div>
                 </div>

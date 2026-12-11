@@ -27,6 +27,8 @@ const ProjectTasks = ({ tasks }) => {
     const dispatch = useDispatch();
     const navigate = useNavigate();
     const [selectedTasks, setSelectedTasks] = useState([]);
+    const [isDeleting, setIsDeleting] = useState(false);
+    const [savingIds, setSavingIds] = useState([]); // tasks whose status is being saved
 
     const [filters, setFilters] = useState({
         status: "",
@@ -55,9 +57,15 @@ const ProjectTasks = ({ tasks }) => {
     const handleFilterChange = (e) => {
         const { name, value } = e.target;
         setFilters((prev) => ({ ...prev, [name]: value }));
+        setSelectedTasks([]); // never keep tasks selected that the new filter hides
     };
 
+    // Header checkbox: clears the selection if anything is selected, else selects the visible tasks.
+    const toggleSelectAll = () =>
+        setSelectedTasks(selectedTasks.length > 0 ? [] : filteredTasks.map((t) => t.id));
+
     const handleStatusChange = async (taskId, newStatus) => {
+        setSavingIds((prev) => [...prev, taskId]);
         try {
             toast.loading("Updating status...");
             const token = await getToken();
@@ -69,13 +77,17 @@ const ProjectTasks = ({ tasks }) => {
         } catch (error) {
             toast.dismissAll();
             toast.error(error?.response?.data?.message || error.message);
+        } finally {
+            setSavingIds((prev) => prev.filter((id) => id !== taskId));
         }
     };
 
     const handleDelete = async () => {
+        const count = selectedTasks.length;
+        const confirm = window.confirm(`Delete ${count} ${count === 1 ? "task" : "tasks"}? Their comments and links will be deleted too.`);
+        if (!confirm) return;
+        setIsDeleting(true);
         try {
-            const confirm = window.confirm("Are you sure you want to delete the selected tasks?");
-            if (!confirm) return;
             const token = await getToken();
             toast.loading("Deleting tasks...");
 
@@ -89,6 +101,8 @@ const ProjectTasks = ({ tasks }) => {
         } catch (error) {
             toast.dismissAll();
             toast.error(error?.response?.data?.message || error.message);
+        } finally {
+            setIsDeleting(false);
         }
     };
 
@@ -134,14 +148,14 @@ const ProjectTasks = ({ tasks }) => {
 
                 {/* Reset filters */}
                 {(filters.status || filters.type || filters.priority || filters.assignee) && (
-                    <button type="button" onClick={() => setFilters({ status: "", type: "", priority: "", assignee: "" })} className="px-3 py-1 flex items-center gap-2 rounded bg-gradient-to-br from-purple-400 to-purple-500 text-zinc-100 dark:text-zinc-200 text-sm transition-colors" >
+                    <button type="button" onClick={() => { setFilters({ status: "", type: "", priority: "", assignee: "" }); setSelectedTasks([]); }} className="px-3 py-1 flex items-center gap-2 rounded bg-gradient-to-br from-purple-400 to-purple-500 text-zinc-100 dark:text-zinc-200 text-sm transition-colors" >
                         <XIcon className="size-3" /> Reset
                     </button>
                 )}
 
                 {selectedTasks.length > 0 && (
-                    <button type="button" onClick={handleDelete} className="px-3 py-1 flex items-center gap-2 rounded bg-gradient-to-br from-indigo-400 to-indigo-500 text-zinc-100 dark:text-zinc-200 text-sm transition-colors" >
-                        <Trash className="size-3" /> Delete
+                    <button type="button" onClick={handleDelete} disabled={isDeleting} className="px-3 py-1 flex items-center gap-2 rounded bg-gradient-to-br from-indigo-400 to-indigo-500 text-zinc-100 dark:text-zinc-200 text-sm transition-colors disabled:opacity-50" >
+                        <Trash className="size-3" /> {isDeleting ? "Deleting..." : "Delete"}
                     </button>
                 )}
             </div>
@@ -155,7 +169,7 @@ const ProjectTasks = ({ tasks }) => {
                             <thead className="text-xs uppercase dark:bg-zinc-800/70 text-zinc-500 dark:text-zinc-400 ">
                                 <tr>
                                     <th className="pl-2 pr-1">
-                                        <input onChange={() => selectedTasks.length > 1 ? setSelectedTasks([]) : setSelectedTasks(tasks.map((t) => t.id))} checked={selectedTasks.length === tasks.length} type="checkbox" className="size-3 accent-zinc-600 dark:accent-zinc-500" />
+                                        <input aria-label="Select all shown tasks" onChange={toggleSelectAll} checked={filteredTasks.length > 0 && selectedTasks.length === filteredTasks.length} type="checkbox" className="size-3 accent-zinc-600 dark:accent-zinc-500" />
                                     </th>
                                     <th className="px-4 pl-0 py-3">Title</th>
                                     <th className="px-4 py-3">Type</th>
@@ -189,7 +203,7 @@ const ProjectTasks = ({ tasks }) => {
                                                     </span>
                                                 </td>
                                                 <td onClick={e => e.stopPropagation()} className="px-4 py-2">
-                                                    <select name="status" onChange={(e) => handleStatusChange(task.id, e.target.value)} value={task.status} className="group-hover:ring ring-zinc-100 outline-none px-2 pr-4 py-1 rounded text-sm text-zinc-900 dark:text-zinc-200 cursor-pointer" >
+                                                    <select name="status" onChange={(e) => handleStatusChange(task.id, e.target.value)} value={task.status} disabled={savingIds.includes(task.id)} className="group-hover:ring ring-zinc-100 outline-none px-2 pr-4 py-1 rounded text-sm text-zinc-900 dark:text-zinc-200 cursor-pointer disabled:opacity-50 disabled:cursor-wait" >
                                                         <option value="TODO">To Do</option>
                                                         <option value="IN_PROGRESS">In Progress</option>
                                                         <option value="DONE">Done</option>
@@ -248,7 +262,7 @@ const ProjectTasks = ({ tasks }) => {
 
                                         <div>
                                             <label htmlFor={`task-status-mobile-${task.id}`} className="text-zinc-600 dark:text-zinc-400 text-xs">Status</label>
-                                            <select id={`task-status-mobile-${task.id}`} name="status" onChange={(e) => handleStatusChange(task.id, e.target.value)} value={task.status} className="w-full mt-1 bg-zinc-100 dark:bg-zinc-800 ring-1 ring-zinc-300 dark:ring-zinc-700 outline-none px-2 py-1 rounded text-sm text-zinc-900 dark:text-zinc-200" >
+                                            <select id={`task-status-mobile-${task.id}`} name="status" onChange={(e) => handleStatusChange(task.id, e.target.value)} value={task.status} disabled={savingIds.includes(task.id)} className="disabled:opacity-50 w-full mt-1 bg-zinc-100 dark:bg-zinc-800 ring-1 ring-zinc-300 dark:ring-zinc-700 outline-none px-2 py-1 rounded text-sm text-zinc-900 dark:text-zinc-200" >
                                                 <option value="TODO">To Do</option>
                                                 <option value="IN_PROGRESS">In Progress</option>
                                                 <option value="DONE">Done</option>

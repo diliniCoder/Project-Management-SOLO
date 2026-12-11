@@ -40,6 +40,7 @@ const CreateProjectDialog = ({ isDialogOpen, setIsDialogOpen }) => {
             dispatch(addProject(data.project))
             setIsSubmitting(false)
             setIsDialogOpen(false)
+            toast.success(data.message || "Project created")
         } catch (error) {
             toast.error(error?.response?.data?.message || error.message)
             
