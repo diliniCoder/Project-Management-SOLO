@@ -60,3 +60,18 @@ cd client && npm run lint
 ## Credits
 Base UI started from the open-source GreatStack project-management template (see `client/LICENSE.md`);
 server rules, AI planning, scheduling and tests added in this project.
+
+## Research basis
+
+PlanWise's planning feature is built on established project management methods and recent research on large language models (LLMs) in project management.
+
+| Source | How it shaped PlanWise |
+|---|---|
+| Kelley & Walker (1959), *Critical-path planning and scheduling*, ACM. https://doi.org/10.1145/1460299.1460318 | The Critical Path Method used to find critical tasks and slack |
+| Kahn (1962), *Topological sorting of large networks*, CACM. https://doi.org/10.1145/368996.369025 | Ordering tasks and detecting dependency loops |
+| Project Management Institute (2021), *PMBOK Guide*, 7th ed. | WBS, network diagram and Gantt views |
+| Sarim et al. (2025), *Generating reliable software project task flows using LLMs*, Scientific Reports | Using an LLM to draft task flows, with validation |
+| Amin et al. (2026), *LLMs in software project management: a systematic literature review*, Journal of Systems and Software | Where LLMs help in project planning and where they fall short |
+| Ji et al. (2023), *Survey of hallucination in natural language generation*, ACM Computing Surveys. https://doi.org/10.1145/3571730 | Why the AI only drafts the plan and a person reviews it before saving |
+
+PlanWise extends the open-source [GreatStack project-management](https://github.com/GreatStackDev/project-management) app with the AI Plan Generator, CPM scheduling, plan views, role-based access, validation and tests.
