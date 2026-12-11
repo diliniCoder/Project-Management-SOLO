@@ -2,7 +2,7 @@
 // the lead edits the plan, sees WBS / network / Gantt, then adds it to the project as tasks.
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useDispatch } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import { useAuth, useUser } from "@clerk/clerk-react";
 import toast from "react-hot-toast";
 import { SparklesIcon, Loader2Icon, ListIcon, NetworkIcon, GanttChartIcon, FolderTreeIcon, CheckIcon, AlertTriangleIcon } from "lucide-react";
@@ -25,7 +25,11 @@ export default function AIPlanGenerator({ project }) {
     const { getToken } = useAuth();
     const { user } = useUser();
     const dispatch = useDispatch();
-    const isLead = user?.id === project.team_lead;
+    const currentWorkspace = useSelector((state) => state.workspace.currentWorkspace);
+    // Same rule as the server: the project lead or an admin of the project's workspace may plan.
+    const isAdmin = currentWorkspace?.id === project.workspaceId
+        && currentWorkspace.members?.some((m) => m.userId === user?.id && m.role === "ADMIN");
+    const canPlan = user?.id === project.team_lead || !!isAdmin;
     const hasTasks = (project.tasks?.length || 0) > 0;
 
     const [definition, setDefinition] = useState(project.description || "");
@@ -133,7 +137,7 @@ export default function AIPlanGenerator({ project }) {
     };
 
     const rows = useMemo(() => mergeSchedule(plan, schedule), [plan, schedule]);
-    const editable = !saved && isLead;
+    const editable = !saved && canPlan;
     const tooShort = definition.trim().length < 30;
 
     return (
@@ -163,13 +167,13 @@ export default function AIPlanGenerator({ project }) {
                             <input type="date" value={startDate} onChange={(e) => { setStartDate(e.target.value); if (plan) reschedule(plan, e.target.value); }}
                                 className="mt-1 block rounded border border-zinc-300 bg-white px-2 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-900" />
                         </label>
-                        <button type="button" onClick={generate} disabled={!isLead || tooShort || !!busy}
+                        <button type="button" onClick={generate} disabled={!canPlan || tooShort || !!busy}
                             className="flex items-center gap-2 rounded bg-gradient-to-br from-blue-500 to-blue-600 px-4 py-2 text-sm text-white disabled:opacity-50">
                             {busy === "generate" ? <Loader2Icon className="size-4 animate-spin" /> : <SparklesIcon className="size-4" />}
                             {busy === "generate" ? "Drafting plan…" : plan ? "Generate again" : "Generate plan"}
                         </button>
                         <span className="text-xs text-zinc-500">
-                            {!isLead ? "Only the project lead can generate a plan." : tooShort ? "Write at least a couple of sentences." : "The AI drafts; durations and order are yours to check."}
+                            {!canPlan ? "Only the project lead or a workspace admin can plan this project." : tooShort ? "Write at least a couple of sentences." : "The AI drafts; durations and order are yours to check."}
                         </span>
                     </div>
                 </div>
@@ -197,7 +201,7 @@ export default function AIPlanGenerator({ project }) {
                                 <div className="font-mono text-sm text-red-600 dark:text-red-400">{schedule.criticalPath.map((id) => (saved ? (plan.tasks.find((t) => t.id === id)?.title || id) : id)).join(" → ")}</div>
                             </div>
                         </div>
-                        {!saved && isLead && (
+                        {!saved && canPlan && (
                             <button type="button" onClick={apply} disabled={!!busy || problems.length > 0}
                                 className="flex items-center gap-2 rounded bg-emerald-600 px-4 py-2 text-sm text-white hover:bg-emerald-700 disabled:opacity-50">
                                 {busy === "apply" ? <Loader2Icon className="size-4 animate-spin" /> : <CheckIcon className="size-4" />}
@@ -209,7 +213,7 @@ export default function AIPlanGenerator({ project }) {
                                 <span className="rounded bg-emerald-100 px-2 py-1 text-xs text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300">
                                     Schedule of the tasks added from AI plans
                                 </span>
-                                {isLead && (
+                                {canPlan && (
                                     <button type="button" onClick={startAnotherPlan} disabled={!!busy}
                                         className="flex items-center gap-2 rounded border border-blue-500 px-3 py-1.5 text-sm text-blue-600 hover:bg-blue-50 disabled:opacity-50 dark:text-blue-400 dark:hover:bg-blue-950/40">
                                         <SparklesIcon className="size-4" /> Add another plan

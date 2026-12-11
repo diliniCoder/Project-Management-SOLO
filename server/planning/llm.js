@@ -50,13 +50,23 @@ function extractJson(text) {
     return JSON.parse(body.slice(start, end + 1))
 }
 
+// Busy or temporary provider errors are tried again after these waits (ms). Tests set them to 0.
+export const retry = { delays: [1500, 4000] }
+const TEMPORARY = new Set([429, 500, 502, 503, 504])
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
 async function post(url, headers, body) {
-    const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...headers },
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(90_000),
-    })
+    let res
+    for (let attempt = 0; ; attempt++) {
+        res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', ...headers },
+            body: JSON.stringify(body),
+            signal: AbortSignal.timeout(90_000),
+        })
+        if (res.ok || !TEMPORARY.has(res.status) || attempt >= retry.delays.length) break
+        await wait(retry.delays[attempt])
+    }
     if (!res.ok) {
         // Never echo the provider's full error: it can include request details.
         const status = res.status
