@@ -31,12 +31,13 @@ export function PlanTable({ rows, plan, editable, onChange }) {
     const input = "w-full rounded border border-transparent bg-transparent px-1.5 py-1 hover:border-zinc-300 focus:border-blue-500 focus:outline-none dark:hover:border-zinc-700";
 
     return (
+        // Wide enough for every column; on small screens the table scrolls sideways instead of squeezing the task names.
         <div className="overflow-x-auto rounded border border-zinc-200 dark:border-zinc-800">
-            <table className="w-full min-w-[760px] text-sm">
+            <table className="w-full min-w-[1000px] text-sm">
                 <thead className="bg-zinc-50 text-left text-xs text-zinc-500 dark:bg-zinc-900 dark:text-zinc-400">
                     <tr>
                         <th className="px-3 py-2 w-14">ID</th>
-                        <th className="px-3 py-2">Task</th>
+                        <th className="px-3 py-2 min-w-[280px]">Task</th>
                         <th className="px-3 py-2 w-36">Phase</th>
                         <th className="px-3 py-2 w-24">Days</th>
                         <th className="px-3 py-2 w-40">Dates</th>
@@ -48,9 +49,13 @@ export function PlanTable({ rows, plan, editable, onChange }) {
                     {rows.map((r) => (
                         <tr key={r.id} className={r.critical ? "bg-red-50/60 dark:bg-red-950/20" : ""}>
                             <td className="px-3 py-1.5 font-mono text-xs text-zinc-500">{tag(r.id) || "•"}</td>
-                            <td className="px-2 py-1.5">
+                            <td className="px-2 py-1.5 min-w-[280px] break-words">
                                 {editable ? (
-                                    <input aria-label={`Title of ${r.id}`} className={input} value={r.title} onChange={(e) => updateTask(r.id, { title: e.target.value })} />
+                                    // A textarea so long names wrap; titles stay on one logical line (Enter is ignored).
+                                    <textarea aria-label={`Title of ${r.id}`} rows={Math.max(1, Math.ceil(r.title.length / 38))}
+                                        className={`${input} block resize-none [field-sizing:content]`} value={r.title}
+                                        onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
+                                        onChange={(e) => updateTask(r.id, { title: e.target.value.replace(/\s*\n\s*/g, " ") })} />
                                 ) : r.title}
                             </td>
                             <td className="px-2 py-1.5">
