@@ -1,172 +1,106 @@
-// Create project
+import prisma from "../config/prisma.js";
+import { currentUserId, findUserByEmail, projectAccess, workspaceRole } from "../lib/access.js";
+import { ENUMS, HttpError, date, dateOrder, defined, email as emailField, intInRange, oneOf, text } from "../lib/validation.js";
+
+const publicUser = { select: { id: true, name: true, email: true, image: true } };
+const projectInclude = {
+    members: { include: { user: publicUser } },
+    tasks: { include: { assignee: publicUser, comments: { include: { user: publicUser } } } },
+    owner: publicUser,
+};
+
+// POST /api/projects  - workspace admins create projects
 export const createProject = async (req, res) => {
-    try {
-        const { userId } = await req.auth();
-        const { name, description, workspaceId,
-            status, start_date, end_date, team_members, team_lead, progress, priority} = req.body;
+    const userId = await currentUserId(req);
+    const b = req.body;
+    const workspaceId = text(b.workspaceId, "workspaceId", { required: true, max: 100 });
 
-            // check if user has admin role for workspace
-        const workspace = await prisma.workspace.findUnique({
-            where: { id: workspaceId },
-            include: { members: { include: { user: true } } }
-        })
-        if(!workspace) {
-                return res.status(404).json({ message: "Workspace not found" });
-
-            }
-
-        if(!workspace.members.some((member) => member.userId === userId && member.
-                role === "ADMIN")) {
-                    return res.status(403).json({ message: "You don't have permission to create projects in this workspace" });
-                }
-
-
-        // Get Team Lead using email
-        const teamLead = await prisma.user.findUnique({
-            where: { email: team_lead },
-            select: { id: true }
-
-        })
-
-            const project = await prisma.project.create({
-                data: {
-                    workspaceId,
-                    name,
-                    description,
-                    status,
-                    priority,
-                    progress,
-                    team_lead: teamLead?.id,
-                    start_date: start_date ? new Date(start_date) : null,
-                    end_date: end_date ? new Date(end_date) : null
-                }
-                })
-        // Add members to project if they are in the workspace
-        if (team_members?.length > 0) {
-            const membersToAdd = []
-            workspace.members.forEach(member => {
-                if (team_members.includes(member.user.email)) {
-                    membersToAdd.push(member.user.id)
-                }
-            })
-        
-        await prisma.projectMember.createMany({
-            data: membersToAdd.map(memberId => ({
-                projectId: project.id,
-                userId: memberId
-            }))
-        });
+    if ((await workspaceRole(workspaceId, userId)) !== "ADMIN") {
+        throw new HttpError(403, "Only workspace admins can create projects");
     }
 
-    const projectWithMembers = await prisma.project.findUnique({
-        where: { id: project.id },
-        include: {
-            members: { include: { user: true } },
-            tasks:{include: { assignee: true, comments: {include: {user: true}} } },
-            owner: true
-        }
-    })
+    const start = date(b.start_date, "start_date");
+    const end = date(b.end_date, "end_date");
+    dateOrder(start, end);
+    const data = defined({
+        name: text(b.name, "name", { required: true, max: 120 }),
+        description: text(b.description, "description", { max: 4000 }),
+        status: oneOf(b.status, "status", ENUMS.projectStatus),
+        priority: oneOf(b.priority, "priority", ENUMS.priority),
+        progress: intInRange(b.progress, "progress", 0, 100),
+        start_date: start ?? undefined,
+        end_date: end ?? undefined,
+    });
 
-    res.json({project: projectWithMembers, message: "Project created successfully"})
+    // The lead and the members must already belong to this workspace.
+    const workspaceMembers = await prisma.workspaceMember.findMany({
+        where: { workspaceId },
+        include: { user: { select: { id: true, email: true } } },
+    });
+    const byEmail = new Map(workspaceMembers.map((m) => [m.user.email.toLowerCase(), m.user.id]));
+    const leadId = byEmail.get(emailField(b.team_lead, "team_lead"));
+    if (!leadId) throw new HttpError(400, "The team lead must be a member of this workspace");
 
-    } catch (error) {
-        console.log(error);
-        res.status(500).json({ message: error.code || error.message })
+    const memberIds = new Set([leadId]);
+    for (const e of Array.isArray(b.team_members) ? b.team_members : []) {
+        const id = typeof e === "string" ? byEmail.get(e.trim().toLowerCase()) : undefined;
+        if (id) memberIds.add(id);
     }
-}
 
-// Update project
+    const project = await prisma.project.create({
+        data: {
+            ...data,
+            workspaceId,
+            team_lead: leadId,
+            members: { create: [...memberIds].map((id) => ({ userId: id })) },
+        },
+        include: projectInclude,
+    });
+    res.status(201).json({ project, message: "Project created successfully" });
+};
+
+// PUT /api/projects  { id, ...fields }  - project lead or workspace admin
 export const updateProject = async (req, res) => {
-    try {
-        const { userId } = await req.auth();
-        const { id, workspaceId, description, name, status, start_date, end_date,
-            progress, priority } = req.body;
+    const userId = await currentUserId(req);
+    const b = req.body;
+    const { project, canManage } = await projectAccess(text(b.id, "id", { required: true, max: 100 }), userId);
+    if (!canManage) throw new HttpError(403, "Only the project lead or a workspace admin can update this project");
 
-        // check if user has admin role for workspace
-        const workspace = await prisma.workspace.findUnique({
-            where: { id: workspaceId },
-            include: { members: { include: { user: true } } } 
-        })
+    const start = date(b.start_date, "start_date");
+    const end = date(b.end_date, "end_date");
+    dateOrder(start === undefined ? project.start_date : start, end === undefined ? project.end_date : end);
 
-        if(!workspace) {
-            return res.status(404).json({ message: "Workspace not found" });
-        }
+    // workspaceId and team_lead are deliberately not editable here.
+    const updated = await prisma.project.update({
+        where: { id: project.id },
+        data: defined({
+            name: b.name === undefined ? undefined : text(b.name, "name", { required: true, max: 120 }),
+            description: b.description === null ? null : text(b.description, "description", { max: 4000 }),
+            status: oneOf(b.status, "status", ENUMS.projectStatus),
+            priority: oneOf(b.priority, "priority", ENUMS.priority),
+            progress: intInRange(b.progress, "progress", 0, 100),
+            start_date: start,
+            end_date: end,
+        }),
+    });
+    res.json({ project: updated, message: "Project updated successfully" });
+};
 
-        if(!workspace.members.some((member) => member.userId === userId && member.role === "ADMIN")) {
-            const project = await prisma.project.findUnique({
-                where: { id }
-            })
-            if(!project) {
-                return res.status(404).json({ message: "Project not found" });
-            }else if(project.team_lead !== userId) {
-                return res.status(403).json({ message: "You don't have permission to update this project" });
-            }
-        }
-
-        const project = await prisma.project.update({
-            where: { id },
-            data: {
-                workspaceId,
-                description,
-                name,
-                status,
-                priority,
-                progress,
-                start_date: start_date ? new Date(start_date) : null,
-                end_date: end_date ? new Date(end_date) : null
-            }
-        })
-
-        res.json({project, message: "Project updated successfully"})
-    
-
-    } catch (error) {
-        console.log(error);
-        res.status(500).json({ message: error.code || error.message })
-    }
-}
-
-// Add member to project
+// POST /api/projects/:projectId/addMember  { email }  - project lead or workspace admin
 export const addMemberToProject = async (req, res) => {
-    try {
-        const { userId } = await req.auth();
-        const { projectId } = req.params;
-        const { email } = req.body;
+    const userId = await currentUserId(req);
+    const { project, canManage } = await projectAccess(req.params.projectId, userId);
+    if (!canManage) throw new HttpError(403, "Only the project lead or a workspace admin can add members");
 
-        // Check if user is project lead
-        const project = await prisma.project.findUnique({
-            where: { id: projectId },
-            include: { members: { include: { user: true } } }
-
-        })
-
-        if (!project) {
-            return res.status(404).json({ message: "Project not found" });
-        }
-        if (project.team_lead !== userId) {
-            return res.status(404).json({message: "Only project lead can add members" });
-        }
-        // Check if user is already a member
-        const existingMember = project.members.some((member) => member.user?.email === email)
-            if (existingMember) {
-                return res.status(400).json({ message: "User is already a member" });
-            }
-            const user = await prisma.user.findUnique({ where: { email } });
-            if (!user) {
-                return res.status(404).json({ message: "User not found" });
-
-                }
-        const member = await prisma.projectMember.create({
-            data: {
-                userId: user.id,
-                projectId
-            }
-
-        })
-        res.json({ member, message: "Member added successfully" })
-
-    } catch (error) {
-        console.log(error);
-        res.status(500).json({ message: error.code || error.message })
+    const user = await findUserByEmail(emailField(req.body.email));
+    if (!user || !(await workspaceRole(project.workspaceId, user.id))) {
+        throw new HttpError(400, "Invite this person to the workspace first, then add them to the project");
     }
-}
+    if (project.members.some((m) => m.userId === user.id)) throw new HttpError(409, "User is already a member");
+
+    const member = await prisma.projectMember.create({
+        data: { userId: user.id, projectId: project.id },
+        include: { user: publicUser },
+    });
+    res.status(201).json({ member, message: "Member added successfully" });
+};

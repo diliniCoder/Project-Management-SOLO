@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { CheckSquareIcon, ChevronDownIcon, ChevronRightIcon } from 'lucide-react';
 import { useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
@@ -11,7 +11,6 @@ function MyTasksSidebar() {
 
     const { currentWorkspace } = useSelector((state) => state.workspace);
     const [showMyTasks, setShowMyTasks] = useState(false);
-    const [myTasks, setMyTasks] = useState([]);
 
     const toggleMyTasks = () => setShowMyTasks(prev => !prev);
 
@@ -28,18 +27,13 @@ function MyTasksSidebar() {
         }
     };
 
-    const fetchUserTasks =() => {
-        const userId = user?.id || '';
-        if (!userId || !currentWorkspace) return;
-        const currentWorkspaceTasks = currentWorkspace.projects.flatMap((project) => {
-            return project.tasks.filter((task) => task?.assignee?.id === userId);
-        });
-
-        setMyTasks(currentWorkspaceTasks);
-    } 
-    useEffect(() => {
-        fetchUserTasks()
-    },[currentWorkspace])
+    const userId = user?.id || '';
+    const myTasks = useMemo(() => {
+        if (!userId || !currentWorkspace) return [];
+        return (currentWorkspace.projects || []).flatMap((project) =>
+            (project.tasks || []).filter((task) => task?.assignee?.id === userId)
+        );
+    }, [currentWorkspace, userId]);
 
             
     return (

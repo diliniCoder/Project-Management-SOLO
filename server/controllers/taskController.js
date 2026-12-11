@@ -1,149 +1,83 @@
 import prisma from "../config/prisma.js";
 import { inngest } from "../inngest/index.js";
+import { assignableUserIds, currentUserId, projectAccess } from "../lib/access.js";
+import { ENUMS, HttpError, date, oneOf, taskUpdateFor, text } from "../lib/validation.js";
 
-// Create task
+const publicUser = { select: { id: true, name: true, email: true, image: true } };
+const taskInclude = { assignee: publicUser, comments: { include: { user: publicUser } } };
+
+// Email reminders are a side effect: a failure there must not fail the request.
+async function notifyAssignee(taskId) {
+    try {
+        await inngest.send({ name: "app/task.assigned", data: { taskId } });
+    } catch (error) {
+        console.error("Could not queue the task email:", error.message);
+    }
+}
+
+// POST /api/tasks  - project lead or workspace admin
 export const createTask = async (req, res) => {
-    try {
-        const { userId } = await req.auth();
-        const { projectId, title, description, type, status, priority, assigneeId, due_date } = req.body;
-        const origin = req.get("origin");
-        const dueDate = new Date(due_date);
+    const userId = await currentUserId(req);
+    const b = req.body;
+    const { project, canManage } = await projectAccess(b.projectId, userId);
+    if (!canManage) throw new HttpError(403, "Only the project lead or a workspace admin can add tasks");
 
-        if (!due_date || Number.isNaN(dueDate.getTime())) {
-            return res.status(400).json({ message: "A valid due date is required" });
-        }
-
-        const project = await prisma.project.findUnique({
-            where: { id: projectId },
-            include: { members: { include: { user: true } } }
-        });
-
-        if (!project) {
-            return res.status(404).json({ message: "Project not found" });
-        }
-
-        if (project.team_lead !== userId) {
-            return res.status(403).json({ message: "You don't have admin privileges for this project" });
-        }
-
-        if (assigneeId && !project.members.some((member) => member.user.id === assigneeId)) {
-            return res.status(403).json({
-                message: "assignee is not a member of the project / workspace"
-            });
-        }
-
-        const task = await prisma.task.create({
-            data: {
-                projectId,
-                title,
-                description,
-                type,
-                priority,
-                assigneeId,
-                status,
-                due_date: dueDate
-            }
-        })
-        await inngest.send({
-            name: "app/task.assigned",
-            data:{
-                taskId: task.id, origin 
-            }
-        })
-
-        res.status(201).json({ task, message: "Task created successfully" });
-    } catch (error) {
-        console.log(error);
-        res.status(500).json({ message: error.code || error.message });
+    const assigneeId = text(b.assigneeId, "assigneeId", { max: 100 }) || project.team_lead;
+    if (!assignableUserIds(project).has(assigneeId)) {
+        throw new HttpError(400, "The assignee must be a member of this project");
     }
+
+    const task = await prisma.task.create({
+        data: {
+            projectId: project.id,
+            title: text(b.title, "title", { required: true, max: 200 }),
+            description: text(b.description, "description", { max: 5000 }),
+            type: oneOf(b.type, "type", ENUMS.taskType),
+            status: oneOf(b.status, "status", ENUMS.taskStatus),
+            priority: oneOf(b.priority, "priority", ENUMS.priority),
+            due_date: date(b.due_date, "due_date", { required: true }),
+            assigneeId,
+        },
+        include: taskInclude,
+    });
+    await notifyAssignee(task.id);
+    res.status(201).json({ task, message: "Task created successfully" });
 };
 
-// Update task
+// PUT /api/tasks/:id  - lead/admin edit anything; the assignee may change the status
 export const updateTask = async (req, res) => {
-    try {
-        const task = await prisma.task.findUnique({
-            where: { id: req.params.id }
-        });
+    const userId = await currentUserId(req);
+    const task = await prisma.task.findUnique({ where: { id: req.params.id } });
+    if (!task) throw new HttpError(404, "Task not found");
 
-        if (!task) {
-            return res.status(404).json({ message: "Task not found" });
-        }
+    const { project, canManage } = await projectAccess(task.projectId, userId);
+    const data = taskUpdateFor(req.body ?? {}, { canManage, isAssignee: task.assigneeId === userId });
 
-        const { userId } = await req.auth();
-
-        const project = await prisma.project.findUnique({
-            where: { id: task.projectId },
-            include: { members: { include: { user: true } } }
-        });
-
-        if (!project) {
-            return res.status(404).json({ message: "Project not found" });
-        }
-
-        if (project.team_lead !== userId) {
-            return res.status(403).json({ message: "You don't have admin privileges for this project" });
-        }
-
-        const { assigneeId, ...updateData } = req.body;
-
-        if (assigneeId && !project.members.some((member) => member.user.id === assigneeId)) {
-            return res.status(403).json({
-                message: "assignee is not a member of the project / workspace"
-            });
-        }
-
-        const updatedTask = await prisma.task.update({
-            where: { id: req.params.id },
-            data: {
-                ...updateData,
-                ...(assigneeId !== undefined ? { assigneeId } : {})
-            }
-        });
-
-        res.json({ task: updatedTask, message: "Task updated successfully" });
-    } catch (error) {
-        console.log(error);
-        res.status(500).json({ message: error.code || error.message });
+    if (data.assigneeId && !assignableUserIds(project).has(data.assigneeId)) {
+        throw new HttpError(400, "The assignee must be a member of this project");
     }
+
+    const updated = await prisma.task.update({ where: { id: task.id }, data, include: taskInclude });
+    if (data.assigneeId && data.assigneeId !== task.assigneeId) await notifyAssignee(task.id);
+    res.json({ task: updated, message: "Task updated successfully" });
 };
 
-// Delete task
+// POST /api/tasks/delete  { taskIds }  - every task must be in a project the user manages
 export const deleteTask = async (req, res) => {
-    try {
-        const { userId } = await req.auth();
-        const { taskIds } = req.body;
-
-        if (!Array.isArray(taskIds) || taskIds.length === 0) {
-            return res.status(400).json({ message: "Task IDs are required" });
-        }
-
-        const tasks = await prisma.task.findMany({
-            where: { id: { in: taskIds } }
-        });
-
-        if (tasks.length === 0) {
-            return res.status(404).json({ message: "Task not found" });
-        }
-
-        const project = await prisma.project.findUnique({
-            where: { id: tasks[0].projectId }
-        });
-
-        if (!project) {
-            return res.status(404).json({ message: "Project not found" });
-        }
-
-        if (project.team_lead !== userId) {
-            return res.status(403).json({ message: "You don't have admin privileges for this project" });
-        }
-
-        await prisma.task.deleteMany({
-            where: { id: { in: taskIds } }
-        });
-
-        res.json({ message: "Task deleted successfully" });
-    } catch (error) {
-        console.log(error);
-        res.status(500).json({ message: error.code || error.message });
+    const userId = await currentUserId(req);
+    const { taskIds } = req.body ?? {};
+    if (!Array.isArray(taskIds) || taskIds.length === 0 || taskIds.length > 200 || !taskIds.every((id) => typeof id === "string")) {
+        throw new HttpError(400, "Send 1 to 200 task ids");
     }
+
+    const tasks = await prisma.task.findMany({ where: { id: { in: taskIds } }, select: { id: true, projectId: true } });
+    if (tasks.length !== new Set(taskIds).size) throw new HttpError(404, "Some of these tasks were not found");
+
+    for (const projectId of new Set(tasks.map((t) => t.projectId))) {
+        const { canManage } = await projectAccess(projectId, userId);
+        if (!canManage) throw new HttpError(403, "Only the project lead or a workspace admin can delete tasks");
+    }
+
+    const { count } = await prisma.task.deleteMany({ where: { id: { in: tasks.map((t) => t.id) } } });
+    res.json({ deleted: count, message: count === 1 ? "Task deleted" : `${count} tasks deleted` });
 };

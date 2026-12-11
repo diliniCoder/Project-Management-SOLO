@@ -5,7 +5,7 @@ const transporter = nodemailer.createTransport({
   port: 465,
   secure: true,
   auth: {
-    user: process.env.SENDER_EMAIL,
+    user: process.env.SMTP_USER || process.env.SENDER_EMAIL,
     pass: process.env.SMTP_PASS,
   },
 });

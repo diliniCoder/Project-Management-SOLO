@@ -5,11 +5,14 @@
   "main": "server.js",
   "type": "module",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node --experimental-test-module-mocks --test tests/*.test.js",
     "build": "prisma generate",
     "postinstall": "npx prisma generate",
     "start": "prisma generate && node server.js",
-    "server": "nodemon server.js"
+    "server": "nodemon server.js",
+    "db:push": "prisma db push --config prisma7.config.ts",
+    "db:generate": "prisma generate --config prisma7.config.ts",
+    "db:validate": "prisma validate --config prisma7.config.ts"
   },
   "keywords": [],
   "author": "",
@@ -17,8 +20,8 @@
   "dependencies": {
     "@clerk/express": "2.1.75",
     "@neon/config": "1.8.3",
-    "@prisma/adapter-neon": "7.10.0",
-    "@prisma/client": "7.10.0",
+    "@prisma/adapter-neon": "7.10.1",
+    "@prisma/client": "7.10.1",
     "cors": "^2.8.6",
     "dotenv": "^18.0.5",
     "express": "^5.2.1",
@@ -27,6 +30,6 @@
   },
   "devDependencies": {
     "nodemon": "^3.1.14",
-    "prisma": "7.10.0"
+    "prisma": "7.10.1"
   }
 }

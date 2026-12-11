@@ -5,6 +5,7 @@ import { useSearchParams } from "react-router-dom";
 import { useAuth } from "@clerk/clerk-react";
 import toast from "react-hot-toast";
 import { fetchWorkspaces } from "../features/workspaceSlice";
+import api from "../configs/api";
 
 const AddProjectMember = ({ isDialogOpen, setIsDialogOpen }) => {
 
@@ -27,8 +28,10 @@ const AddProjectMember = ({ isDialogOpen, setIsDialogOpen }) => {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        setIsAdding(true)
         try {
-            await APIKeys.post('/api/projects/${project.id}/addMember',{email},{headers: {Authorization: 'Bearer ${await getToken()}'}})
+            const token = await getToken()
+            await api.post(`/api/projects/${project.id}/addMember`, { email }, { headers: { Authorization: `Bearer ${token}` } })
             toast.success("Added to project successfully")
             setIsDialogOpen(false)
             dispatch(fetchWorkspaces({getToken}))

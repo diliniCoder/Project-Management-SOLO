@@ -10,7 +10,7 @@ import {useUser, useAuth, SignIn, CreateOrganization} from '@clerk/clerk-react'
 
 const Layout = () => {
     const [isSidebarOpen, setIsSidebarOpen] = useState(false)
-    const { loading, workspaces } = useSelector((state) => state.workspace)
+    const { loading, workspaces, error } = useSelector((state) => state.workspace)
     const dispatch = useDispatch()
     const { user, isLoaded } = useUser()
     const {getToken} = useAuth()
@@ -22,10 +22,10 @@ const Layout = () => {
 
     // Initial load of workspaces
     useEffect(() => {
-        if (isLoaded && user && workspaces.length === 0) {
+        if (isLoaded && user && workspaces.length === 0 && !error) {
             dispatch(fetchWorkspaces({getToken}))
         }
-    }, [dispatch, getToken, isLoaded, user, workspaces.length])
+    }, [dispatch, getToken, isLoaded, user, workspaces.length, error])
 
     if(!user){
         return(
@@ -36,11 +36,22 @@ const Layout = () => {
         )
         }
 
-    if (loading) return (
+    // Full-screen spinner only for the first load; later refreshes keep the page on screen.
+    if (loading && workspaces.length === 0) return (
         <div className='flex items-center justify-center h-screen bg-white dark:bg-zinc-950'>
             <Loader2Icon className="size-7 text-blue-500 animate-spin" />
         </div>
     )
+
+    if (error && workspaces.length === 0) {
+        return (
+            <div className='min-h-screen flex flex-col gap-4 justify-center items-center bg-white dark:bg-zinc-950 text-zinc-800 dark:text-zinc-200 p-6 text-center'>
+                <p className='text-lg font-medium'>Could not load your workspaces</p>
+                <p className='text-sm text-zinc-500'>{error}</p>
+                <button onClick={() => dispatch(fetchWorkspaces({ getToken }))} className='px-4 py-2 rounded bg-blue-600 text-white text-sm'>Try again</button>
+            </div>
+        )
+    }
 
     if(user && workspaces.length === 0){
         return(

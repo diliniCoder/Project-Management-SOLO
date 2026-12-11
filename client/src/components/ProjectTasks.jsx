@@ -17,9 +17,9 @@ const typeIcons = {
 };
 
 const priorityTexts = {
-    LOW: { background: "bg-red-100 dark:bg-red-950", prioritycolor: "text-red-600 dark:text-red-400" },
+    LOW: { background: "bg-emerald-100 dark:bg-emerald-950", prioritycolor: "text-emerald-600 dark:text-emerald-400" },
     MEDIUM: { background: "bg-blue-100 dark:bg-blue-950", prioritycolor: "text-blue-600 dark:text-blue-400" },
-    HIGH: { background: "bg-emerald-100 dark:bg-emerald-950", prioritycolor: "text-emerald-600 dark:text-emerald-400" },
+    HIGH: { background: "bg-red-100 dark:bg-red-950", prioritycolor: "text-red-600 dark:text-red-400" },
 };
 
 const ProjectTasks = ({ tasks }) => {
@@ -61,12 +61,8 @@ const ProjectTasks = ({ tasks }) => {
         try {
             toast.loading("Updating status...");
             const token = await getToken();
-            await api.put(`/api/tasks/${taskId}`, {status: newStatus}, {headers: {Authorization: `Bearer ${token}`}});
-
-           
-            let updatedTask = structuredClone(tasks.find((t) => t.id === taskId));
-            updatedTask.status = newStatus;
-            dispatch(updateTask(updatedTask));
+            const { data } = await api.put(`/api/tasks/${taskId}`, {status: newStatus}, {headers: {Authorization: `Bearer ${token}`}});
+            dispatch(updateTask(data.task));
 
             toast.dismissAll();
             toast.success("Task status updated successfully");
@@ -86,6 +82,7 @@ const ProjectTasks = ({ tasks }) => {
             await api.post("/api/tasks/delete", {taskIds: selectedTasks},{headers: {Authorization: `Bearer ${token}`}});
 
             dispatch(deleteTask(selectedTasks));
+            setSelectedTasks([]);
 
             toast.dismissAll();
             toast.success("Tasks deleted successfully");

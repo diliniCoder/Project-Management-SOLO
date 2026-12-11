@@ -1,11 +1,15 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
-import { dummyWorkspaces } from "../assets/assets";
+import api from "../configs/api";
 
 export const fetchWorkspaces = createAsyncThunk(
   "workspace/fetchWorkspaces",
-  async (_, { rejectWithValue }) => {
+  async ({ getToken }, { rejectWithValue }) => {
     try {
-      return dummyWorkspaces || [];
+      const token = await getToken();
+      const { data } = await api.get("/api/workspaces", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      return data.workspaces || [];
     } catch (error) {
       console.log(error?.response?.data?.message || error.message);
       return rejectWithValue(error?.response?.data?.message || error.message);
@@ -17,6 +21,7 @@ const initialState = {
   workspaces: [],
   currentWorkspace: null,
   loading: false,
+  error: null,
 };
 
 const workspaceSlice = createSlice({
@@ -47,7 +52,7 @@ const workspaceSlice = createSlice({
       }
     },
     deleteWorkspace: (state, action) => {
-      state.workspaces = state.workspaces.filter((w) => w._id !== action.payload);
+      state.workspaces = state.workspaces.filter((w) => w.id !== action.payload);
     },
     addProject: (state, action) => {
       if (!state.currentWorkspace) return;
@@ -120,14 +125,10 @@ const workspaceSlice = createSlice({
         w.id === state.currentWorkspace.id
           ? {
               ...w,
-              projects: w.projects.map((p) =>
-                p.id === action.payload.projectId
-                  ? {
-                      ...p,
-                      tasks: p.tasks.filter((t) => !action.payload.includes(t.id)),
-                    }
-                  : p
-              ),
+              projects: w.projects.map((p) => ({
+                ...p,
+                tasks: p.tasks.filter((t) => !action.payload.includes(t.id)),
+              })),
             }
           : w
       );
@@ -137,6 +138,7 @@ const workspaceSlice = createSlice({
     builder
       .addCase(fetchWorkspaces.pending, (state) => {
         state.loading = true;
+        state.error = null;
       })
       .addCase(fetchWorkspaces.fulfilled, (state, action) => {
         state.workspaces = action.payload;
@@ -153,8 +155,9 @@ const workspaceSlice = createSlice({
         state.loading = false;
       })
       
-      .addCase(fetchWorkspaces.rejected, (state) => {
+      .addCase(fetchWorkspaces.rejected, (state, action) => {
         state.loading = false;
+        state.error = action.payload || "Network error";
       });
   }
 });

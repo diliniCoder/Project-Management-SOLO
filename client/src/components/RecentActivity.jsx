@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useMemo } from "react";
 import { GitCommit, MessageSquare, Clock, Bug, Zap, Square } from "lucide-react";
 import { format } from "date-fns";
 import { useSelector } from "react-redux";
@@ -18,19 +18,11 @@ const statusColors = {
 };
 
 const RecentActivity = () => {
-    const [tasks, setTasks] = useState([]);
     const { currentWorkspace } = useSelector((state) => state.workspace);
 
-    const getTasksFromCurrentWorkspace = () => {
-
-        if (!currentWorkspace) return;
-
-        const tasks = currentWorkspace.projects.flatMap((project) => project.tasks.map((task) => task));
-        setTasks(tasks);
-    };
-
-    useEffect(() => {
-        getTasksFromCurrentWorkspace();
+    const tasks = useMemo(() => {
+        if (!currentWorkspace) return [];
+        return (currentWorkspace.projects || []).flatMap((project) => project.tasks || []);
     }, [currentWorkspace]);
 
     return (

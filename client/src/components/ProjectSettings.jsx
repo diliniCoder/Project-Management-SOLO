@@ -36,6 +36,7 @@ export default function ProjectSettings({ project }) {
             const {data} = await api.put('/api/projects', formData, {headers: {Authorization: `Bearer ${token}`}})
             setIsDialogOpen(false)
             dispatch(fetchWorkspaces({getToken}))
+            toast.dismissAll()
             toast.success(data.message)
         } catch (error) {
             toast.dismissAll();
@@ -102,11 +103,11 @@ export default function ProjectSettings({ project }) {
                     <div className="space-y-4 grid grid-cols-2 gap-4">
                         <div className="space-y-2">
                             <label htmlFor="project-start-date" className={labelClasses}>Start Date</label>
-                            <input id="project-start-date" type="date" value={format(formData.start_date, "yyyy-MM-dd")} onChange={(e) => setFormData({ ...formData, start_date: new Date(e.target.value) })} className={inputClasses} />
+                            <input id="project-start-date" type="date" value={formData.start_date ? format(new Date(formData.start_date), "yyyy-MM-dd") : ""} onChange={(e) => setFormData({ ...formData, start_date: e.target.value || null })} className={inputClasses} />
                         </div>
                         <div className="space-y-2">
                             <label htmlFor="project-end-date" className={labelClasses}>End Date</label>
-                            <input id="project-end-date" type="date" value={format(formData.end_date, "yyyy-MM-dd")} onChange={(e) => setFormData({ ...formData, end_date: new Date(e.target.value) })} className={inputClasses} />
+                            <input id="project-end-date" type="date" value={formData.end_date ? format(new Date(formData.end_date), "yyyy-MM-dd") : ""} onChange={(e) => setFormData({ ...formData, end_date: e.target.value || null })} className={inputClasses} />
                         </div>
                     </div>
 

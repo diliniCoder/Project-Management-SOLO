@@ -41,6 +41,9 @@ function WorkspaceDropdown() {
         if (currentWorkspace && isLoaded) {
             setActive({ organization: currentWorkspace.id }).catch(() => undefined);
         }
+        // setActive is left out on purpose: Clerk may hand back a new function on each render,
+        // and re-running this would call setActive again and again.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [currentWorkspace, isLoaded]);
 
     return (
@@ -66,14 +69,14 @@ function WorkspaceDropdown() {
                         <p className="text-xs text-gray-500 dark:text-zinc-400 uppercase tracking-wider mb-2 px-2">
                             Workspaces
                         </p>
-                        {userMemberships.data.map((organization) => (
+                        {(userMemberships?.data ?? []).map(({ organization }) => (
                             <button
                                 key={organization.id}
                                 type="button"
                                 onClick={() => onSelectWorkspace(organization.id)}
                                 className="flex w-full items-center gap-3 p-2 cursor-pointer rounded hover:bg-gray-100 dark:hover:bg-zinc-800 text-left"
                             >
-                                <img src={organization.imageurl} alt={organization.name} className="w-6 h-6 rounded" />
+                                <img src={organization.imageUrl} alt={organization.name} className="w-6 h-6 rounded" />
                                 <div className="flex-1 min-w-0">
                                     <p className="text-sm font-medium text-gray-800 dark:text-white truncate">
                                         {organization.name}
