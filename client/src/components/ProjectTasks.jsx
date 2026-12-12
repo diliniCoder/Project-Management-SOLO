@@ -4,7 +4,13 @@ import { useDispatch } from "react-redux";
 import { useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { deleteTask, updateTask } from "../features/workspaceSlice";
-import { Bug, CalendarIcon, GitCommit, MessageSquare, Square, Trash, XIcon, Zap } from "lucide-react";
+import { Bug, CalendarIcon, GitCommit, ListChecksIcon, MessageSquare, PlusIcon, SearchIcon, Square, Trash2Icon, XIcon, Zap } from "lucide-react";
+import Button from "./ui/Button";
+import Dialog from "./ui/Dialog";
+import EmptyState from "./ui/EmptyState";
+import Avatar from "./ui/Avatar";
+import { PriorityBadge } from "./ui/Badge";
+import { inputClass, taskType } from "./ui/labels";
 import { useAuth } from "@clerk/clerk-react";
 import api from "../configs/api";
 
@@ -16,18 +22,13 @@ const typeIcons = {
     OTHER: { icon: MessageSquare, color: "text-amber-600 dark:text-amber-400" },
 };
 
-const priorityTexts = {
-    LOW: { background: "bg-emerald-100 dark:bg-emerald-950", prioritycolor: "text-emerald-600 dark:text-emerald-400" },
-    MEDIUM: { background: "bg-blue-100 dark:bg-blue-950", prioritycolor: "text-blue-600 dark:text-blue-400" },
-    HIGH: { background: "bg-red-100 dark:bg-red-950", prioritycolor: "text-red-600 dark:text-red-400" },
-};
-
-const ProjectTasks = ({ tasks }) => {
+const ProjectTasks = ({ tasks, onCreateTask }) => {
     const {getToken} = useAuth()
     const dispatch = useDispatch();
     const navigate = useNavigate();
     const [selectedTasks, setSelectedTasks] = useState([]);
     const [isDeleting, setIsDeleting] = useState(false);
+    const [confirmOpen, setConfirmOpen] = useState(false);
     const [savingIds, setSavingIds] = useState([]); // tasks whose status is being saved
 
     const [filters, setFilters] = useState({
@@ -83,9 +84,6 @@ const ProjectTasks = ({ tasks }) => {
     };
 
     const handleDelete = async () => {
-        const count = selectedTasks.length;
-        const confirm = window.confirm(`Delete ${count} ${count === 1 ? "task" : "tasks"}? Their comments and links will be deleted too.`);
-        if (!confirm) return;
         setIsDeleting(true);
         try {
             const token = await getToken();
@@ -95,6 +93,7 @@ const ProjectTasks = ({ tasks }) => {
 
             dispatch(deleteTask(selectedTasks));
             setSelectedTasks([]);
+            setConfirmOpen(false);
 
             toast.dismissAll();
             toast.success("Tasks deleted successfully");
@@ -106,189 +105,188 @@ const ProjectTasks = ({ tasks }) => {
         }
     };
 
-    return (
-        <div>
-            {/* Filters */}
-            <div className="flex flex-wrap gap-4 mb-4">
-                {["status", "type", "priority", "assignee"].map((name) => {
-                    const options = {
-                        status: [
-                            { label: "All Statuses", value: "" },
-                            { label: "To Do", value: "TODO" },
-                            { label: "In Progress", value: "IN_PROGRESS" },
-                            { label: "Done", value: "DONE" },
-                        ],
-                        type: [
-                            { label: "All Types", value: "" },
-                            { label: "Task", value: "TASK" },
-                            { label: "Bug", value: "BUG" },
-                            { label: "Feature", value: "FEATURE" },
-                            { label: "Improvement", value: "IMPROVEMENT" },
-                            { label: "Other", value: "OTHER" },
-                        ],
-                        priority: [
-                            { label: "All Priorities", value: "" },
-                            { label: "Low", value: "LOW" },
-                            { label: "Medium", value: "MEDIUM" },
-                            { label: "High", value: "HIGH" },
-                        ],
-                        assignee: [
-                            { label: "All Assignees", value: "" },
-                            ...assigneeList.map((n) => ({ label: n, value: n })),
-                        ],
-                    };
-                    return (
-                        <select key={name} name={name} onChange={handleFilterChange} className=" border not-dark:bg-white border-zinc-300 dark:border-zinc-800 outline-none px-3 py-1 rounded text-sm text-zinc-900 dark:text-zinc-200" >
-                            {options[name].map((opt) => (
-                                <option key={opt.value || "all"} value={opt.value}>{opt.label}</option>
-                            ))}
-                        </select>
-                    );
-                })}
+    const isFiltered = Boolean(filters.status || filters.type || filters.priority || filters.assignee);
+    const resetFilters = () => { setFilters({ status: "", type: "", priority: "", assignee: "" }); setSelectedTasks([]); };
+    const toggleOne = (taskId) =>
+        setSelectedTasks((prev) => prev.includes(taskId) ? prev.filter((i) => i !== taskId) : [...prev, taskId]);
+    const openTask = (task) => navigate(`/taskDetails?projectId=${task.projectId}&taskId=${task.id}`);
+    const dueText = (task) => (task.due_date ? format(new Date(task.due_date), "d MMM") : "No date");
+    const isOverdue = (task) => task.due_date && task.status !== "DONE" && new Date(task.due_date) < new Date();
+    const count = selectedTasks.length;
 
-                {/* Reset filters */}
-                {(filters.status || filters.type || filters.priority || filters.assignee) && (
-                    <button type="button" onClick={() => { setFilters({ status: "", type: "", priority: "", assignee: "" }); setSelectedTasks([]); }} className="px-3 py-1 flex items-center gap-2 rounded bg-gradient-to-br from-purple-400 to-purple-500 text-zinc-100 dark:text-zinc-200 text-sm transition-colors" >
-                        <XIcon className="size-3" /> Reset
-                    </button>
+    const filterOptions = {
+        status: [
+            { label: "All statuses", value: "" },
+            { label: "To do", value: "TODO" },
+            { label: "In progress", value: "IN_PROGRESS" },
+            { label: "Done", value: "DONE" },
+        ],
+        type: [
+            { label: "All types", value: "" },
+            ...Object.entries(taskType).map(([value, label]) => ({ label, value })),
+        ],
+        priority: [
+            { label: "All priorities", value: "" },
+            { label: "Low", value: "LOW" },
+            { label: "Medium", value: "MEDIUM" },
+            { label: "High", value: "HIGH" },
+        ],
+        assignee: [
+            { label: "All assignees", value: "" },
+            ...assigneeList.map((n) => ({ label: n, value: n })),
+        ],
+    };
+
+    const statusSelect = (task, extra = "") => (
+        <select aria-label={`Status of ${task.title}`} name="status" onChange={(e) => handleStatusChange(task.id, e.target.value)} value={task.status} disabled={savingIds.includes(task.id)}
+            className={`rounded-md border border-zinc-300 bg-white py-1 pl-2 pr-7 text-sm text-zinc-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20 disabled:cursor-wait disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 ${extra}`} >
+            <option value="TODO">To do</option>
+            <option value="IN_PROGRESS">In progress</option>
+            <option value="DONE">Done</option>
+        </select>
+    );
+
+    // A project with no tasks at all gets a starting point, not "no tasks match your filters".
+    if (tasks.length === 0) {
+        return (
+            <div className="rounded-lg border border-dashed border-zinc-300 dark:border-zinc-700">
+                <EmptyState icon={ListChecksIcon} title="No tasks in this project yet"
+                    text="Add a task yourself, or describe the project on the AI Plan tab to get a full draft plan."
+                    action={onCreateTask && <Button onClick={onCreateTask}><PlusIcon className="size-4" aria-hidden="true" /> New task</Button>} />
+            </div>
+        );
+    }
+
+    return (
+        <div className="space-y-4">
+            {/* Filters and bulk actions */}
+            <div className="flex flex-wrap items-center gap-3">
+                {Object.keys(filterOptions).map((name) => (
+                    <select key={name} name={name} aria-label={`Filter by ${name}`} value={filters[name]} onChange={handleFilterChange} className={`${inputClass} w-auto py-1.5`} >
+                        {filterOptions[name].map((opt) => (
+                            <option key={opt.value || "all"} value={opt.value}>{opt.label}</option>
+                        ))}
+                    </select>
+                ))}
+
+                {isFiltered && (
+                    <Button variant="ghost" size="sm" onClick={resetFilters}><XIcon className="size-3.5" aria-hidden="true" /> Clear filters</Button>
                 )}
 
-                {selectedTasks.length > 0 && (
-                    <button type="button" onClick={handleDelete} disabled={isDeleting} className="px-3 py-1 flex items-center gap-2 rounded bg-gradient-to-br from-indigo-400 to-indigo-500 text-zinc-100 dark:text-zinc-200 text-sm transition-colors disabled:opacity-50" >
-                        <Trash className="size-3" /> {isDeleting ? "Deleting..." : "Delete"}
-                    </button>
+                {count > 0 && (
+                    <div className="ml-auto flex items-center gap-3 text-sm text-zinc-600 dark:text-zinc-400">
+                        <span>{count} selected</span>
+                        <Button variant="danger" size="sm" onClick={() => setConfirmOpen(true)} disabled={isDeleting}>
+                            <Trash2Icon className="size-3.5" aria-hidden="true" /> Delete
+                        </Button>
+                    </div>
                 )}
             </div>
 
-            {/* Tasks Table */}
-            <div className="overflow-auto rounded-lg lg:border border-zinc-300 dark:border-zinc-800">
-                <div className="w-full">
-                    {/* Desktop/Table View */}
-                    <div className="hidden lg:block overflow-x-auto">
-                        <table className="min-w-full text-sm text-left not-dark:bg-white text-zinc-900 dark:text-zinc-300">
-                            <thead className="text-xs uppercase dark:bg-zinc-800/70 text-zinc-500 dark:text-zinc-400 ">
+            {filteredTasks.length === 0 ? (
+                <div className="rounded-lg border border-dashed border-zinc-300 dark:border-zinc-700">
+                    <EmptyState icon={SearchIcon} title="No tasks match these filters" action={<Button variant="secondary" onClick={resetFilters}>Clear filters</Button>} compact />
+                </div>
+            ) : (
+                <>
+                    {/* Table on large screens */}
+                    <div className="hidden overflow-x-auto rounded-lg border border-zinc-200 lg:block dark:border-zinc-800">
+                        <table className="min-w-full bg-white text-left text-sm text-zinc-900 dark:bg-zinc-900 dark:text-zinc-200">
+                            <thead className="bg-zinc-50 text-xs font-medium text-zinc-500 dark:bg-zinc-800/50 dark:text-zinc-400">
                                 <tr>
-                                    <th className="pl-2 pr-1">
-                                        <input aria-label="Select all shown tasks" onChange={toggleSelectAll} checked={filteredTasks.length > 0 && selectedTasks.length === filteredTasks.length} type="checkbox" className="size-3 accent-zinc-600 dark:accent-zinc-500" />
+                                    <th scope="col" className="w-10 py-3 pl-4 pr-1">
+                                        <input aria-label="Select all shown tasks" onChange={toggleSelectAll} checked={filteredTasks.length > 0 && selectedTasks.length === filteredTasks.length} type="checkbox" />
                                     </th>
-                                    <th className="px-4 pl-0 py-3">Title</th>
-                                    <th className="px-4 py-3">Type</th>
-                                    <th className="px-4 py-3">Priority</th>
-                                    <th className="px-4 py-3">Status</th>
-                                    <th className="px-4 py-3">Assignee</th>
-                                    <th className="px-4 py-3">Due Date</th>
+                                    <th scope="col" className="px-3 py-3 font-medium">Task</th>
+                                    <th scope="col" className="px-3 py-3 font-medium">Priority</th>
+                                    <th scope="col" className="px-3 py-3 font-medium">Status</th>
+                                    <th scope="col" className="px-3 py-3 font-medium">Assignee</th>
+                                    <th scope="col" className="px-3 py-3 font-medium">Due</th>
                                 </tr>
                             </thead>
-                            <tbody>
-                                {filteredTasks.length > 0 ? (
-                                    filteredTasks.map((task) => {
-                                        const { icon: Icon, color } = typeIcons[task.type] || {};
-                                        const { background, prioritycolor } = priorityTexts[task.priority] || {};
-
-                                        return (
-                                            <tr key={task.id} onClick={() => navigate(`/taskDetails?projectId=${task.projectId}&taskId=${task.id}`)} className=" border-t border-zinc-300 dark:border-zinc-800 group hover:bg-zinc-50 dark:hover:bg-zinc-700 transition-all cursor-pointer" >
-                                                <td onClick={e => e.stopPropagation()} className="pl-2 pr-1">
-                                                    <input type="checkbox" className="size-3 accent-zinc-600 dark:accent-zinc-500" onChange={() => selectedTasks.includes(task.id) ? setSelectedTasks(selectedTasks.filter((i) => i !== task.id)) : setSelectedTasks((prev) => [...prev, task.id])} checked={selectedTasks.includes(task.id)} />
-                                                </td>
-                                                <td className="px-4 pl-0 py-2">{task.title}</td>
-                                                <td className="px-4 py-2">
-                                                    <div className="flex items-center gap-2">
-                                                        {Icon && <Icon className={`size-4 ${color}`} />}
-                                                        <span className={`uppercase text-xs ${color}`}>{task.type}</span>
-                                                    </div>
-                                                </td>
-                                                <td className="px-4 py-2">
-                                                    <span className={`text-xs px-2 py-1 rounded ${background} ${prioritycolor}`}>
-                                                        {task.priority}
-                                                    </span>
-                                                </td>
-                                                <td onClick={e => e.stopPropagation()} className="px-4 py-2">
-                                                    <select name="status" onChange={(e) => handleStatusChange(task.id, e.target.value)} value={task.status} disabled={savingIds.includes(task.id)} className="group-hover:ring ring-zinc-100 outline-none px-2 pr-4 py-1 rounded text-sm text-zinc-900 dark:text-zinc-200 cursor-pointer disabled:opacity-50 disabled:cursor-wait" >
-                                                        <option value="TODO">To Do</option>
-                                                        <option value="IN_PROGRESS">In Progress</option>
-                                                        <option value="DONE">Done</option>
-                                                    </select>
-                                                </td>
-                                                <td className="px-4 py-2">
-                                                    <div className="flex items-center gap-2">
-                                                        <img src={task.assignee?.image} className="size-5 rounded-full" alt="avatar" />
-                                                        {task.assignee?.name || "-"}
-                                                    </div>
-                                                </td>
-                                                <td className="px-4 py-2">
-                                                    <div className="flex items-center gap-1 text-zinc-600 dark:text-zinc-400">
-                                                        <CalendarIcon className="size-4" />
-                                                        {format(new Date(task.due_date), "dd MMMM")}
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        );
-                                    })
-                                ) : (
-                                    <tr>
-                                        <td colSpan="7" className="text-center text-zinc-500 dark:text-zinc-400 py-6">
-                                            No tasks found for the selected filters.
-                                        </td>
-                                    </tr>
-                                )}
+                            <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
+                                {filteredTasks.map((task) => {
+                                    const { icon: Icon, color } = typeIcons[task.type] || {};
+                                    return (
+                                        <tr key={task.id} onClick={() => openTask(task)} className={`cursor-pointer transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-800/40 ${selectedTasks.includes(task.id) ? "bg-blue-50/60 dark:bg-blue-500/5" : ""}`} >
+                                            <td onClick={e => e.stopPropagation()} className="py-3 pl-4 pr-1">
+                                                <input type="checkbox" aria-label={`Select ${task.title}`} onChange={() => toggleOne(task.id)} checked={selectedTasks.includes(task.id)} />
+                                            </td>
+                                            <td className="max-w-md px-3 py-3">
+                                                {/* A real link, so keyboard users can open the task too */}
+                                                <a href={`/taskDetails?projectId=${task.projectId}&taskId=${task.id}`} onClick={(e) => { e.preventDefault(); e.stopPropagation(); openTask(task); }} className="block truncate font-medium hover:text-blue-700 focus-visible:outline-2 focus-visible:outline-blue-600 dark:hover:text-blue-300">
+                                                    {task.title}
+                                                </a>
+                                                <span className="mt-0.5 flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
+                                                    {Icon && <Icon className={`size-3.5 ${color}`} aria-hidden="true" />}
+                                                    {taskType[task.type] || task.type}
+                                                </span>
+                                            </td>
+                                            <td className="px-3 py-3"><PriorityBadge value={task.priority} /></td>
+                                            <td onClick={e => e.stopPropagation()} className="px-3 py-3">{statusSelect(task)}</td>
+                                            <td className="px-3 py-3">
+                                                <span className="flex items-center gap-2">
+                                                    <Avatar src={task.assignee?.image} name={task.assignee?.name} />
+                                                    <span className="truncate">{task.assignee?.name || "Unassigned"}</span>
+                                                </span>
+                                            </td>
+                                            <td className={`whitespace-nowrap px-3 py-3 ${isOverdue(task) ? "font-medium text-red-600 dark:text-red-400" : "text-zinc-600 dark:text-zinc-400"}`}>
+                                                <span className="flex items-center gap-1.5">
+                                                    <CalendarIcon className="size-3.5" aria-hidden="true" />
+                                                    {dueText(task)}{isOverdue(task) && <span className="sr-only"> (overdue)</span>}
+                                                </span>
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
                             </tbody>
                         </table>
                     </div>
 
-                    {/* Mobile/Card View */}
-                    <div className="lg:hidden flex flex-col gap-4">
-                        {filteredTasks.length > 0 ? (
-                            filteredTasks.map((task) => {
-                                const { icon: Icon, color } = typeIcons[task.type] || {};
-                                const { background, prioritycolor } = priorityTexts[task.priority] || {};
-
-                                return (
-                                    <div key={task.id} className=" dark:bg-gradient-to-br dark:from-zinc-800/70 dark:to-zinc-900/50 border border-zinc-300 dark:border-zinc-800 rounded-lg p-4 flex flex-col gap-2">
-                                        <div className="flex items-center justify-between">
-                                            <h3 className="text-zinc-900 dark:text-zinc-200 text-sm font-semibold">{task.title}</h3>
-                                            <input type="checkbox" className="size-4 accent-zinc-600 dark:accent-zinc-500" onChange={() => selectedTasks.includes(task.id) ? setSelectedTasks(selectedTasks.filter((i) => i !== task.id)) : setSelectedTasks((prev) => [...prev, task.id])} checked={selectedTasks.includes(task.id)} />
-                                        </div>
-
-                                        <div className="text-xs text-zinc-600 dark:text-zinc-400 flex items-center gap-2">
-                                            {Icon && <Icon className={`size-4 ${color}`} />}
-                                            <span className={`${color} uppercase`}>{task.type}</span>
-                                        </div>
-
-                                        <div>
-                                            <span className={`text-xs px-2 py-1 rounded ${background} ${prioritycolor}`}>
-                                                {task.priority}
+                    {/* Cards on phones and tablets: tapping the card opens the task */}
+                    <ul className="flex flex-col gap-3 lg:hidden">
+                        {filteredTasks.map((task) => {
+                            const { icon: Icon, color } = typeIcons[task.type] || {};
+                            return (
+                                <li key={task.id} className="rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+                                    <div className="flex items-start gap-3">
+                                        <input type="checkbox" className="mt-1" aria-label={`Select ${task.title}`} onChange={() => toggleOne(task.id)} checked={selectedTasks.includes(task.id)} />
+                                        <button type="button" onClick={() => openTask(task)} className="min-w-0 flex-1 text-left focus-visible:outline-2 focus-visible:outline-blue-600">
+                                            <span className="block font-medium text-zinc-900 dark:text-zinc-100">{task.title}</span>
+                                            <span className="mt-1 flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
+                                                {Icon && <Icon className={`size-3.5 ${color}`} aria-hidden="true" />}
+                                                {taskType[task.type] || task.type}
                                             </span>
-                                        </div>
-
-                                        <div>
-                                            <label htmlFor={`task-status-mobile-${task.id}`} className="text-zinc-600 dark:text-zinc-400 text-xs">Status</label>
-                                            <select id={`task-status-mobile-${task.id}`} name="status" onChange={(e) => handleStatusChange(task.id, e.target.value)} value={task.status} disabled={savingIds.includes(task.id)} className="disabled:opacity-50 w-full mt-1 bg-zinc-100 dark:bg-zinc-800 ring-1 ring-zinc-300 dark:ring-zinc-700 outline-none px-2 py-1 rounded text-sm text-zinc-900 dark:text-zinc-200" >
-                                                <option value="TODO">To Do</option>
-                                                <option value="IN_PROGRESS">In Progress</option>
-                                                <option value="DONE">Done</option>
-                                            </select>
-                                        </div>
-
-                                        <div className="flex items-center gap-2 text-sm text-zinc-700 dark:text-zinc-300">
-                                            <img src={task.assignee?.image} className="size-5 rounded-full" alt="avatar" />
-                                            {task.assignee?.name || "-"}
-                                        </div>
-
-                                        <div className="flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-400">
-                                            <CalendarIcon className="size-4" />
-                                            {format(new Date(task.due_date), "dd MMMM")}
-                                        </div>
+                                        </button>
+                                        <PriorityBadge value={task.priority} />
                                     </div>
-                                );
-                            })
-                        ) : (
-                            <p className="text-center text-zinc-500 dark:text-zinc-400 py-4">
-                                No tasks found for the selected filters.
-                            </p>
-                        )}
-                    </div>
+                                    <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-100 pt-3 text-sm dark:border-zinc-800">
+                                        <span className="flex items-center gap-2 text-zinc-700 dark:text-zinc-300">
+                                            <Avatar src={task.assignee?.image} name={task.assignee?.name} />
+                                            {task.assignee?.name || "Unassigned"}
+                                        </span>
+                                        <span className={`flex items-center gap-1.5 text-xs ${isOverdue(task) ? "font-medium text-red-600 dark:text-red-400" : "text-zinc-500 dark:text-zinc-400"}`}>
+                                            <CalendarIcon className="size-3.5" aria-hidden="true" /> {dueText(task)}
+                                        </span>
+                                        {statusSelect(task)}
+                                    </div>
+                                </li>
+                            );
+                        })}
+                    </ul>
+                </>
+            )}
+
+            {/* Confirm before deleting (replaces the browser's plain confirm box) */}
+            <Dialog open={confirmOpen} onClose={() => !isDeleting && setConfirmOpen(false)} title={`Delete ${count} ${count === 1 ? "task" : "tasks"}?`} size="max-w-md"
+                description="Their comments and links are deleted too. This can't be undone.">
+                <div className="flex justify-end gap-3">
+                    <Button variant="secondary" onClick={() => setConfirmOpen(false)} disabled={isDeleting}>Cancel</Button>
+                    <Button variant="danger" onClick={handleDelete} disabled={isDeleting}>
+                        <Trash2Icon className="size-4" aria-hidden="true" /> {isDeleting ? "Deleting..." : "Delete"}
+                    </Button>
                 </div>
-            </div>
+            </Dialog>
         </div>
     );
 };

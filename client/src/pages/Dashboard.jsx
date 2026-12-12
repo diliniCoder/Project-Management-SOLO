@@ -1,43 +1,39 @@
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
+import { useSelector } from 'react-redux'
+import { useUser } from '@clerk/clerk-react'
 import StatsGrid from '../components/StatsGrid'
 import ProjectOverview from '../components/ProjectOverview'
 import RecentActivity from '../components/RecentActivity'
 import TasksSummary from '../components/TasksSummary'
 import CreateProjectDialog from '../components/CreateProjectDialog'
-import { useUser } from '@clerk/clerk-react'
-
+import PageHeader from '../components/ui/PageHeader'
+import Button from '../components/ui/Button'
 
 const Dashboard = () => {
 
     const { user } = useUser()
+    const workspaceName = useSelector((state) => state?.workspace?.currentWorkspace?.name)
     const [isDialogOpen, setIsDialogOpen] = useState(false)
+    const firstName = user?.firstName || user?.fullName?.split(' ')[0]
 
     return (
-        <div className='max-w-6xl mx-auto'>
-            <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6 ">
-                <div>
-                    <h1 className="text-xl sm:text-2xl font-semibold text-gray-900 dark:text-white mb-1"> Welcome back, {user?.fullName || 'User'} </h1>
-                    <p className="text-gray-500 dark:text-zinc-400 text-sm"> Here's what's happening with your projects today </p>
-                </div>
-
-                <button onClick={() => setIsDialogOpen(true)} className="flex items-center gap-2 px-5 py-2 text-sm rounded bg-gradient-to-br from-blue-500 to-blue-600 text-white space-x-2 hover:opacity-90 transition" >
-                    <Plus size={16} /> New Project
-                </button>
-
-                <CreateProjectDialog isDialogOpen={isDialogOpen} setIsDialogOpen={setIsDialogOpen} />
-            </div>
+        <div className='mx-auto max-w-6xl space-y-8'>
+            <PageHeader
+                title={firstName ? `Welcome back, ${firstName}` : 'Welcome back'}
+                subtitle={workspaceName ? `Here's where things stand in ${workspaceName} today.` : "Here's where your projects stand today."}
+                actions={<Button onClick={() => setIsDialogOpen(true)}><Plus className='size-4' aria-hidden='true' /> New project</Button>}
+            />
+            <CreateProjectDialog isDialogOpen={isDialogOpen} setIsDialogOpen={setIsDialogOpen} />
 
             <StatsGrid />
 
-            <div className="grid lg:grid-cols-3 gap-8">
-                <div className="lg:col-span-2 space-y-8">
+            <div className="grid gap-6 lg:grid-cols-3">
+                <div className="space-y-6 lg:col-span-2">
                     <ProjectOverview />
                     <RecentActivity />
                 </div>
-                <div>
-                    <TasksSummary />
-                </div>
+                <TasksSummary />
             </div>
         </div>
     )

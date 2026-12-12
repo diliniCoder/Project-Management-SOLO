@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { ChevronDown, Check, Plus } from "lucide-react";
+import { ChevronsUpDown, Check, Plus } from "lucide-react";
 import { useDispatch, useSelector } from "react-redux";
 import { setCurrentWorkspace } from "../features/workspaceSlice";
 import { useNavigate } from "react-router-dom";
@@ -47,26 +47,27 @@ function WorkspaceDropdown() {
     }, [currentWorkspace, isLoaded]);
 
     return (
-        <div className="relative m-4" ref={dropdownRef}>
-            <button onClick={() => setIsOpen(prev => !prev)} className="w-full flex items-center justify-between p-3 h-auto text-left rounded hover:bg-gray-100 dark:hover:bg-zinc-800" >
-                <div className="flex items-center gap-3">
-                    <img src={currentWorkspace?.image_url} alt={currentWorkspace?.name} className="w-8 h-8 rounded shadow" />
-                    <div className="min-w-0 flex-1">
-                        <p className="font-semibold text-gray-800 dark:text-white text-sm truncate">
-                            {currentWorkspace?.name || "Select Workspace"}
+        <div className="relative mx-3 mb-4" ref={dropdownRef}>
+            <button type="button" onClick={() => setIsOpen(prev => !prev)} aria-expanded={isOpen} aria-haspopup="true"
+                className="flex w-full items-center justify-between gap-2 rounded-lg border border-zinc-200 p-2.5 text-left transition-colors hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-blue-600 dark:border-zinc-800 dark:hover:bg-zinc-800">
+                <div className="flex min-w-0 items-center gap-3">
+                    <WorkspaceLogo src={currentWorkspace?.image_url} name={currentWorkspace?.name} />
+                    <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-zinc-900 dark:text-white">
+                            {currentWorkspace?.name || "Select workspace"}
                         </p>
-                        <p className="text-xs text-gray-500 dark:text-zinc-400 truncate">
+                        <p className="truncate text-xs text-zinc-500 dark:text-zinc-400">
                             {workspaces.length} workspace{workspaces.length !== 1 ? "s" : ""}
                         </p>
                     </div>
                 </div>
-                <ChevronDown className="w-4 h-4 text-gray-500 dark:text-zinc-400 flex-shrink-0" />
+                <ChevronsUpDown className="size-4 shrink-0 text-zinc-400" aria-hidden="true" />
             </button>
 
             {isOpen && (
-                <div className="absolute z-50 w-64 bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 rounded shadow-lg top-full left-0">
-                    <div className="p-2">
-                        <p className="text-xs text-gray-500 dark:text-zinc-400 uppercase tracking-wider mb-2 px-2">
+                <div className="absolute left-0 right-0 top-full z-50 mt-1 overflow-hidden rounded-lg border border-zinc-200 bg-white shadow-lg dark:border-zinc-700 dark:bg-zinc-900">
+                    <div className="p-1.5">
+                        <p className="mb-1 px-2 pt-1 text-xs font-medium text-zinc-500 dark:text-zinc-400">
                             Workspaces
                         </p>
                         {(userMemberships?.data ?? []).map(({ organization }) => (
@@ -74,41 +75,50 @@ function WorkspaceDropdown() {
                                 key={organization.id}
                                 type="button"
                                 onClick={() => onSelectWorkspace(organization.id)}
-                                className="flex w-full items-center gap-3 p-2 cursor-pointer rounded hover:bg-gray-100 dark:hover:bg-zinc-800 text-left"
+                                className="flex w-full items-center gap-3 rounded-md p-2 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800"
                             >
-                                <img src={organization.imageUrl} alt={organization.name} className="w-6 h-6 rounded" />
-                                <div className="flex-1 min-w-0">
-                                    <p className="text-sm font-medium text-gray-800 dark:text-white truncate">
+                                <WorkspaceLogo src={organization.imageUrl} name={organization.name} small />
+                                <div className="min-w-0 flex-1">
+                                    <p className="truncate text-sm font-medium text-zinc-900 dark:text-white">
                                         {organization.name}
                                     </p>
-                                    <p className="text-xs text-gray-500 dark:text-zinc-400 truncate">
-                                        {organization.membersCount || 0} members
+                                    <p className="truncate text-xs text-zinc-500 dark:text-zinc-400">
+                                        {organization.membersCount || 0} member{organization.membersCount === 1 ? "" : "s"}
                                     </p>
                                 </div>
                                 {currentWorkspace?.id === organization.id && (
-                                    <Check className="w-4 h-4 text-blue-600 dark:text-blue-400 flex-shrink-0" />
+                                    <Check className="size-4 shrink-0 text-blue-600 dark:text-blue-400" aria-label="Current workspace" />
                                 )}
                             </button>
                         ))}
                     </div>
 
-                    <hr className="border-gray-200 dark:border-zinc-700" />
-
-                    <button
-                        type="button"
-                        onClick={() => {
-                            openCreateOrganization();
-                            setIsOpen(false);
-                        }}
-                        className="w-full p-2 cursor-pointer rounded group hover:bg-gray-100 dark:hover:bg-zinc-800 text-left"
-                    >
-                        <p className="flex items-center text-xs gap-2 my-1 w-full text-blue-600 dark:text-blue-400 group-hover:text-blue-500 dark:group-hover:text-blue-300">
-                            <Plus className="w-4 h-4" /> Create Workspace
-                        </p>
-                    </button>
+                    <div className="border-t border-zinc-200 p-1.5 dark:border-zinc-700">
+                        <button
+                            type="button"
+                            onClick={() => {
+                                openCreateOrganization();
+                                setIsOpen(false);
+                            }}
+                            className="flex w-full items-center gap-2 rounded-md p-2 text-left text-sm font-medium text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-500/10"
+                        >
+                            <Plus className="size-4" aria-hidden="true" /> New workspace
+                        </button>
+                    </div>
                 </div>
             )}
         </div>
+    );
+}
+
+// Workspace picture, or its first letter when there is none.
+function WorkspaceLogo({ src, name, small = false }) {
+    const size = small ? "size-6 text-xs" : "size-8 text-sm";
+    if (src) return <img src={src} alt="" className={`${size} shrink-0 rounded-md object-cover`} />;
+    return (
+        <span aria-hidden="true" className={`${size} inline-flex shrink-0 items-center justify-center rounded-md bg-brand font-semibold text-white`}>
+            {(name || "W").charAt(0).toUpperCase()}
+        </span>
     );
 }
 

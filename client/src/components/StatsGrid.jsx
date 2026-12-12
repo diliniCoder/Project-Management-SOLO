@@ -2,6 +2,7 @@ import { FolderOpen, CheckCircle, Users, AlertTriangle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 import { useUser } from "@clerk/clerk-react";
+import { Card } from "./ui/Card";
 
 export default function StatsGrid() {
     const { user } = useUser();
@@ -22,33 +23,29 @@ export default function StatsGrid() {
             icon: FolderOpen,
             title: "Total Projects",
             value: stats.totalProjects,
-            subtitle: `projects in ${currentWorkspace?.name}`,
-            bgColor: "bg-blue-500/10",
-            textColor: "text-blue-500",
+            subtitle: currentWorkspace?.name ? `in ${currentWorkspace.name}` : "in this workspace",
+            tone: "blue",
         },
         {
             icon: CheckCircle,
             title: "Completed Projects",
             value: stats.completedProjects,
             subtitle: `of ${stats.totalProjects} total`,
-            bgColor: "bg-emerald-500/10",
-            textColor: "text-emerald-500",
+            tone: "blue",
         },
         {
             icon: Users,
             title: "My Tasks",
             value: stats.myTasks,
             subtitle: "assigned to me",
-            bgColor: "bg-purple-500/10",
-            textColor: "text-purple-500",
+            tone: "blue",
         },
         {
             icon: AlertTriangle,
             title: "Overdue",
             value: stats.overdueIssues,
-            subtitle: "need attention",
-            bgColor: "bg-amber-500/10",
-            textColor: "text-amber-500",
+            subtitle: stats.overdueIssues > 0 ? "past their due date" : "nothing is late",
+            tone: stats.overdueIssues > 0 ? "red" : "blue",
         },
     ];
 
@@ -83,33 +80,27 @@ export default function StatsGrid() {
     }, [currentWorkspace, user?.id]);
 
     return (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 my-9">
-            {statCards.map(
-                ({ icon: Icon, title, value, subtitle, bgColor, textColor }, i) => (
-                    <div key={i} className="bg-white dark:bg-zinc-950 dark:bg-gradient-to-br dark:from-zinc-800/70 dark:to-zinc-900/50 border border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 transition duration-200 rounded-md" >
-                        <div className="p-6 py-4">
-                            <div className="flex items-start justify-between">
-                                <div>
-                                    <p className="text-sm text-zinc-500 dark:text-zinc-400 mb-1">
-                                        {title}
-                                    </p>
-                                    <p className="text-3xl font-bold text-zinc-800 dark:text-white">
-                                        {value}
-                                    </p>
-                                    {subtitle && (
-                                        <p className="text-xs text-zinc-400 dark:text-zinc-500 mt-1">
-                                            {subtitle}
-                                        </p>
-                                    )}
-                                </div>
-                                <div className={`p-3 rounded-xl ${bgColor} bg-opacity-20`}>
-                                    <Icon size={20} className={textColor} />
-                                </div>
-                            </div>
-                        </div>
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            {statCards.map(({ icon: Icon, title, value, subtitle, tone }) => (
+                <Card key={title} className="p-5">
+                    <div className="flex items-start justify-between gap-3">
+                        <p className="text-sm font-medium text-zinc-600 dark:text-zinc-400">{title}</p>
+                        <span className={`inline-flex size-8 shrink-0 items-center justify-center rounded-md ${iconTones[tone]}`}>
+                            <Icon className="size-4" aria-hidden="true" />
+                        </span>
                     </div>
-                )
-            )}
+                    <p className={`mt-2 text-3xl font-semibold tracking-tight ${tone === "red" ? "text-red-600 dark:text-red-400" : "text-zinc-900 dark:text-white"}`}>
+                        {value}
+                    </p>
+                    <p className="mt-1 truncate text-xs text-zinc-500 dark:text-zinc-400">{subtitle}</p>
+                </Card>
+            ))}
         </div>
     );
 }
+
+// One accent colour for every card; red only when something is actually overdue.
+const iconTones = {
+    blue: "bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-300",
+    red: "bg-red-50 text-red-600 dark:bg-red-500/10 dark:text-red-300",
+};

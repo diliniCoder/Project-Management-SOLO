@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
-import { ArrowRight, Clock, AlertTriangle, User } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Clock, AlertTriangle, User } from "lucide-react";
+import { Card } from "./ui/Card";
+import { priority, taskType } from "./ui/labels";
 import { useSelector } from "react-redux";
 import { useUser } from "@clerk/clerk-react";
 
@@ -22,71 +25,64 @@ export default function TasksSummary() {
 
     const summaryCards = [
         {
-            title: "My Tasks",
+            title: "My tasks",
             count: myTasks.length,
             icon: User,
-            color: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-400",
-            items: myTasks.slice(0, 3)
+            empty: "Nothing is assigned to you",
+            items: myTasks.slice(0, 4)
         },
         {
             title: "Overdue",
             count: overdueTasks.length,
             icon: AlertTriangle,
-            color: "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-400",
-            items: overdueTasks.slice(0, 3)
+            empty: "Nothing is overdue",
+            alert: true,
+            items: overdueTasks.slice(0, 4)
         },
         {
-            title: "In Progress",
+            title: "In progress",
             count: inProgressIssues.length,
             icon: Clock,
-            color: "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-400",
-            items: inProgressIssues.slice(0, 3)
+            empty: "Nothing is in progress",
+            items: inProgressIssues.slice(0, 4)
         }
     ];
 
     return (
         <div className="space-y-6">
             {summaryCards.map((card) => (
-                <div key={card.title} className="bg-white dark:bg-zinc-950 dark:bg-gradient-to-br dark:from-zinc-800/70 dark:to-zinc-900/50 border border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 transition-all duration-200 rounded-lg overflow-hidden">
-                    <div className="border-b border-zinc-200 dark:border-zinc-800 p-4 pb-3">
-                        <div className="flex items-center gap-3">
-                            <div className="p-2 bg-zinc-50 dark:bg-zinc-800 rounded-lg">
-                                <card.icon className="w-4 h-4 text-gray-500 dark:text-zinc-400" />
-                            </div>
-                            <div className="flex items-center justify-between flex-1">
-                                <h3 className="text-sm font-medium text-gray-800 dark:text-white">{card.title}</h3>
-                                <span className={`inline-block mt-1 px-2 py-1 rounded text-xs font-semibold ${card.color}`}>
-                                    {card.count}
-                                </span>
-                            </div>
-                        </div>
+                <Card key={card.title} className="overflow-hidden">
+                    <div className="flex items-center justify-between gap-3 border-b border-zinc-200 px-5 py-3.5 dark:border-zinc-800">
+                        <h2 className="flex items-center gap-2 text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                            <card.icon className={`size-4 ${card.alert && card.count > 0 ? "text-red-600 dark:text-red-400" : "text-zinc-500 dark:text-zinc-400"}`} aria-hidden="true" />
+                            {card.title}
+                        </h2>
+                        <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${card.alert && card.count > 0 ? "bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-300" : "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"}`}>
+                            {card.count}
+                        </span>
                     </div>
-                    <div className="p-4">
-                        {card.items.length === 0 ? (
-                            <p className="text-sm text-gray-500 dark:text-zinc-400 text-center py-4">
-                                No {card.title.toLowerCase()}
-                            </p>
-                        ) : (
-                            <div className="space-y-3">
-                                {card.items.map((issue) => (
-                                    <div key={issue.id} className="p-3 rounded-lg bg-zinc-50 dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer">
-                                        <h4 className="text-sm font-medium text-gray-800 dark:text-white truncate">
-                                            {issue.title}
-                                        </h4>
-                                        <p className="text-xs text-gray-600 dark:text-zinc-400 capitalize mt-1">
-                                            {issue.type} • {issue.priority} priority
+                    {card.items.length === 0 ? (
+                        <p className="px-5 py-6 text-center text-sm text-zinc-500 dark:text-zinc-400">{card.empty}</p>
+                    ) : (
+                        <ul className="p-2">
+                            {card.items.map((task) => (
+                                <li key={task.id}>
+                                    <Link to={`/taskDetails?projectId=${task.projectId}&taskId=${task.id}`} className="block rounded-md px-3 py-2 transition-colors hover:bg-zinc-50 focus-visible:bg-zinc-50 focus-visible:outline-none dark:hover:bg-zinc-800/60 dark:focus-visible:bg-zinc-800/60">
+                                        <p className="truncate text-sm font-medium text-zinc-900 dark:text-zinc-100">{task.title}</p>
+                                        <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+                                            {taskType[task.type] || task.type} · {priority[task.priority]?.label || task.priority} priority
                                         </p>
-                                    </div>
-                                ))}
-                                {card.count > 3 && (
-                                    <button className="flex items-center justify-center w-full text-sm text-gray-500 dark:text-zinc-400 hover:text-gray-800 dark:hover:text-white mt-2">
-                                        View {card.count - 3} more <ArrowRight className="w-3 h-3 ml-2" />
-                                    </button>
-                                )}
-                            </div>
-                        )}
-                    </div>
-                </div>
+                                    </Link>
+                                </li>
+                            ))}
+                            {card.count > card.items.length && (
+                                <li className="px-3 pb-1 pt-2 text-xs text-zinc-500 dark:text-zinc-400">
+                                    and {card.count - card.items.length} more
+                                </li>
+                            )}
+                        </ul>
+                    )}
+                </Card>
             ))}
         </div>
     );
