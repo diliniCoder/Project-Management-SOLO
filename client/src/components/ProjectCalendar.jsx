@@ -1,185 +1,153 @@
 import { useState } from "react";
-import { format, isSameDay, isBefore, startOfMonth, endOfMonth, eachDayOfInterval, addMonths, subMonths } from "date-fns";
-import { CalendarIcon, Clock, User, ChevronLeft, ChevronRight } from "lucide-react";
+import { Link } from "react-router-dom";
+import { format, getDay, isSameDay, isBefore, isToday, startOfDay, startOfMonth, endOfMonth, eachDayOfInterval, addMonths, subMonths } from "date-fns";
+import { AlertTriangleIcon, CalendarIcon, ChevronLeft, ChevronRight, Clock } from "lucide-react";
+import { Card, CardHeader } from "./ui/Card";
+import { PriorityBadge, TaskStatusBadge } from "./ui/Badge";
+import Avatar from "./ui/Avatar";
+import { taskType } from "./ui/labels";
 
-const typeColors = {
-    BUG: "bg-red-200 text-red-800 dark:bg-red-500 dark:text-red-900",
-    FEATURE: "bg-blue-200 text-blue-800 dark:bg-blue-500 dark:text-blue-900",
-    TASK: "bg-green-200 text-green-800 dark:bg-green-500 dark:text-green-900",
-    IMPROVEMENT: "bg-purple-200 text-purple-800 dark:bg-purple-500 dark:text-purple-900",
-    OTHER: "bg-amber-200 text-amber-800 dark:bg-amber-500 dark:text-amber-900",
-};
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-const priorityBorders = {
-    LOW: "border-zinc-300 dark:border-zinc-600",
-    MEDIUM: "border-amber-300 dark:border-amber-500",
-    HIGH: "border-orange-300 dark:border-orange-500",
-};
+const taskLink = (task) => `/taskDetails?projectId=${task.projectId}&taskId=${task.id}`;
+
+// One compact row for a task in the side lists.
+function TaskRow({ task, overdue }) {
+    return (
+        <li>
+            <Link to={taskLink(task)} className="block rounded-md px-3 py-2 transition-colors hover:bg-zinc-50 focus-visible:bg-zinc-50 focus-visible:outline-none dark:hover:bg-zinc-800/60 dark:focus-visible:bg-zinc-800/60">
+                <p className="truncate text-sm font-medium text-zinc-900 dark:text-zinc-100">{task.title}</p>
+                <p className={`mt-0.5 text-xs ${overdue ? "font-medium text-red-600 dark:text-red-400" : "text-zinc-500 dark:text-zinc-400"}`}>
+                    {overdue ? "Was due" : "Due"} {format(new Date(task.due_date), "EEE, MMM d")} · {taskType[task.type] || task.type}
+                </p>
+            </Link>
+        </li>
+    );
+}
 
 const ProjectCalendar = ({ tasks }) => {
     const [selectedDate, setSelectedDate] = useState(new Date());
     const [currentMonth, setCurrentMonth] = useState(new Date());
 
-    const today = new Date();
-    const getTasksForDate = (date) => tasks.filter((task) => isSameDay(task.due_date, date));
+    const today = startOfDay(new Date());
+    const getTasksForDate = (date) => tasks.filter((task) => task.due_date && isSameDay(new Date(task.due_date), date));
+    const isLate = (task) => task.due_date && task.status !== "DONE" && isBefore(new Date(task.due_date), today);
 
     const upcomingTasks = tasks
-        .filter((task) => task.due_date && !isBefore(task.due_date, today) && task.status !== "DONE")
+        .filter((task) => task.due_date && !isBefore(new Date(task.due_date), today) && task.status !== "DONE")
         .sort((a, b) => new Date(a.due_date) - new Date(b.due_date))
         .slice(0, 5);
 
-    const overdueTasks = tasks.filter((task) => task.due_date && isBefore(task.due_date, today) && task.status !== "DONE");
+    const overdueTasks = tasks.filter(isLate);
 
-    const daysInMonth = eachDayOfInterval({
-        start: startOfMonth(currentMonth),
-        end: endOfMonth(currentMonth),
-    });
+    const daysInMonth = eachDayOfInterval({ start: startOfMonth(currentMonth), end: endOfMonth(currentMonth) });
+    // Empty cells before the 1st so each date sits under the right weekday.
+    const leadingBlanks = getDay(startOfMonth(currentMonth));
+    const selectedTasks = getTasksForDate(selectedDate);
 
-
-    const handleMonthChange = (direction) => {
-        setCurrentMonth((prev) => (direction === "next" ? addMonths(prev, 1) : subMonths(prev, 1)));
-    };
+    const navButton = "inline-flex size-8 items-center justify-center rounded-md text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-blue-600 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white";
 
     return (
-        <div className="grid lg:grid-cols-3 gap-6">
-            {/* Calendar View */}
-            <div className="lg:col-span-2 ">
-                <div className="not-dark:bg-white dark:bg-gradient-to-br dark:from-zinc-800/70 dark:to-zinc-900/50 border border-zinc-300 dark:border-zinc-800 rounded-lg p-4">
-                    <div className="flex items-center justify-between mb-4">
-                        <h2 className="text-zinc-900 dark:text-white text-md flex gap-2 items-center max-sm:hidden">
-                            <CalendarIcon className="size-5" /> Task Calendar
-                        </h2>
-                        <div className="flex gap-2 items-center">
-                            <button onClick={() => handleMonthChange("prev")}>
-                                <ChevronLeft className="size-5 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white" />
+        <div className="grid gap-6 lg:grid-cols-3">
+            <div className="space-y-6 lg:col-span-2">
+                <Card>
+                    <div className="flex items-center justify-between gap-3 border-b border-zinc-200 px-5 py-3 dark:border-zinc-800">
+                        <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{format(currentMonth, "MMMM yyyy")}</h2>
+                        <div className="flex items-center gap-1">
+                            <button type="button" className={navButton} onClick={() => setCurrentMonth((m) => subMonths(m, 1))} aria-label="Previous month">
+                                <ChevronLeft className="size-4" aria-hidden="true" />
                             </button>
-                            <span className="text-zinc-900 dark:text-white">{format(currentMonth, "MMMM yyyy")}</span>
-                            <button onClick={() => handleMonthChange("next")}>
-                                <ChevronRight className="size-5 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white" />
+                            <button type="button" onClick={() => { setCurrentMonth(new Date()); setSelectedDate(new Date()); }} className="rounded-md px-2.5 py-1 text-sm font-medium text-zinc-700 hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-blue-600 dark:text-zinc-300 dark:hover:bg-zinc-800">
+                                Today
+                            </button>
+                            <button type="button" className={navButton} onClick={() => setCurrentMonth((m) => addMonths(m, 1))} aria-label="Next month">
+                                <ChevronRight className="size-4" aria-hidden="true" />
                             </button>
                         </div>
                     </div>
 
-                    <div className="grid grid-cols-7 text-xs text-zinc-600 dark:text-zinc-400 mb-2 text-center">
-                        {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
-                            <div key={day}>{day}</div>
-                        ))}
-                    </div>
+                    <div className="p-3 sm:p-4">
+                        <div className="mb-2 grid grid-cols-7 text-center text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                            {WEEKDAYS.map((day) => <div key={day}>{day}</div>)}
+                        </div>
+                        <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
+                            {Array.from({ length: leadingBlanks }, (_, i) => <div key={`blank-${i}`} aria-hidden="true" />)}
+                            {daysInMonth.map((day) => {
+                                const dayTasks = getTasksForDate(day);
+                                const isSelected = isSameDay(day, selectedDate);
+                                const hasOverdue = dayTasks.some(isLate);
+                                const label = `${format(day, "EEEE, MMMM d")}${dayTasks.length ? `, ${dayTasks.length} task${dayTasks.length === 1 ? "" : "s"} due` : ""}`;
 
-                    <div className="grid grid-cols-7 gap-2">
-                        {daysInMonth.map((day) => {
-                            const dayTasks = getTasksForDate(day);
-                            const isSelected = isSameDay(day, selectedDate);
-                            const hasOverdue = dayTasks.some((t) => t.status !== "DONE" && isBefore(t.due_date, today));
-
-                            return (
-                                <button
-                                    key={day}
-                                    onClick={() => setSelectedDate(day)}
-                                    className={`sm:h-14 rounded-md flex flex-col items-center justify-center text-sm
-                                    ${isSelected ? "bg-blue-200 text-blue-900 dark:bg-blue-600 dark:text-white" : "bg-zinc-50 text-zinc-900 dark:bg-zinc-800/40 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-700"}
-                                    ${hasOverdue ? "border border-red-300 dark:border-red-500" : ""}`}
-                                >
-                                    <span>{format(day, "d")}</span>
-                                    {dayTasks.length > 0 && (
-                                        <span className="text-[10px] text-blue-700 dark:text-blue-400">{dayTasks.length} tasks</span>
-                                    )}
-                                </button>
-                            );
-                        })}
-                    </div>
-                </div>
-
-                {/* Tasks for Selected Day */}
-                {getTasksForDate(selectedDate).length > 0 && (
-                    <div className=" not-dark:bg-white mt-6 dark:bg-gradient-to-br dark:from-zinc-800/70 dark:to-zinc-900/50 border border-zinc-300 dark:border-zinc-800 rounded-lg p-4">
-                        <h3 className="text-zinc-900 dark:text-white text-lg mb-3">
-                            Tasks for {format(selectedDate, "MMM d, yyyy")}
-                        </h3>
-                        <div className="space-y-3">
-                            {getTasksForDate(selectedDate).map((task) => (
-                                <div
-                                    key={task.id}
-                                    className={`bg-zinc-50 dark:bg-zinc-800/40 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition p-4 rounded border-l-4 ${priorityBorders[task.priority]}`}
-                                >
-                                    <div className="flex justify-between mb-2">
-                                        <h4 className="text-zinc-900 dark:text-white font-medium">{task.title}</h4>
-                                        <span className={`px-2 py-0.5 rounded text-xs ${typeColors[task.type]}`}>
-                                            {task.type}
-                                        </span>
-                                    </div>
-                                    <div className="flex justify-between text-xs text-zinc-600 dark:text-zinc-400">
-                                        <span className="capitalize">{task.priority.toLowerCase()} priority</span>
-                                        {task.assignee && (
-                                            <span className="flex items-center gap-1">
-                                                <User className="w-3 h-3" />
-                                                {task.assignee.name}
+                                return (
+                                    <button key={day.toISOString()} type="button" onClick={() => setSelectedDate(day)} aria-label={label} aria-pressed={isSelected}
+                                        className={`flex h-11 flex-col items-center justify-center rounded-md text-sm transition-colors focus-visible:outline-2 focus-visible:outline-blue-600 sm:h-16
+                                        ${isSelected ? "bg-blue-600 text-white" : "text-zinc-800 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"}
+                                        ${!isSelected && isToday(day) ? "font-semibold text-blue-700 ring-1 ring-inset ring-blue-600/40 dark:text-blue-300" : ""}`}>
+                                        <span>{format(day, "d")}</span>
+                                        {dayTasks.length > 0 && (
+                                            <span className="mt-1 flex items-center gap-1">
+                                                <span className={`size-1.5 rounded-full ${isSelected ? "bg-white" : hasOverdue ? "bg-red-500" : "bg-blue-600 dark:bg-blue-400"}`} aria-hidden="true" />
+                                                <span className={`hidden text-[11px] sm:inline ${isSelected ? "text-blue-100" : "text-zinc-500 dark:text-zinc-400"}`}>{dayTasks.length}</span>
                                             </span>
                                         )}
-                                    </div>
-                                </div>
-                            ))}
+                                    </button>
+                                );
+                            })}
                         </div>
                     </div>
-                )}
+                </Card>
+
+                <Card>
+                    <CardHeader title={`Due ${isToday(selectedDate) ? "today" : format(selectedDate, "EEEE, MMM d")}`} icon={CalendarIcon} />
+                    {selectedTasks.length === 0 ? (
+                        <p className="px-5 py-6 text-center text-sm text-zinc-500 dark:text-zinc-400">Nothing is due on this day</p>
+                    ) : (
+                        <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
+                            {selectedTasks.map((task) => (
+                                <li key={task.id}>
+                                    <Link to={taskLink(task)} className="flex flex-wrap items-center gap-3 px-5 py-3.5 transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-800/50">
+                                        <div className="min-w-0 flex-1">
+                                            <p className="truncate text-sm font-medium text-zinc-900 dark:text-zinc-100">{task.title}</p>
+                                            <p className="mt-0.5 flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
+                                                <Avatar src={task.assignee?.image} name={task.assignee?.name} size="size-4" />
+                                                {task.assignee?.name || "Unassigned"} · {taskType[task.type] || task.type}
+                                            </p>
+                                        </div>
+                                        <PriorityBadge value={task.priority} />
+                                        <TaskStatusBadge value={task.status} />
+                                    </Link>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </Card>
             </div>
 
-            {/* Sidebar */}
             <div className="space-y-6">
-                {/* Upcoming Tasks */}
-                <div className="bg-white dark:bg-zinc-950 dark:bg-gradient-to-br dark:from-zinc-800/70 dark:to-zinc-900/50 border border-zinc-300 dark:border-zinc-800 rounded-lg p-4">
-                    <h3 className="text-zinc-900 dark:text-white text-sm flex items-center gap-2 mb-3">
-                        <Clock className="w-4 h-4" /> Upcoming Tasks
-                    </h3>
+                <Card>
+                    <CardHeader title="Coming up" icon={Clock} />
                     {upcomingTasks.length === 0 ? (
-                        <p className="text-zinc-500 dark:text-zinc-400 text-sm text-center">No upcoming tasks</p>
+                        <p className="px-5 py-6 text-center text-sm text-zinc-500 dark:text-zinc-400">No upcoming due dates</p>
                     ) : (
-                        <div className="space-y-2">
-                            {upcomingTasks.map((task) => (
-                                <div
-                                    key={task.id}
-                                    className="bg-zinc-50 dark:bg-zinc-800/40 hover:bg-zinc-100 dark:hover:bg-zinc-800 p-3 rounded-lg transition"
-                                >
-                                    <div className="flex justify-between items-start text-sm">
-                                        <span className="text-zinc-900 dark:text-white">{task.title}</span>
-                                        <span className={`text-xs px-2 py-0.5 rounded ${typeColors[task.type]}`}>
-                                            {task.type}
-                                        </span>
-                                    </div>
-                                    <p className="text-xs text-zinc-600 dark:text-zinc-400">{format(task.due_date, "MMM d")}</p>
-                                </div>
-                            ))}
-                        </div>
+                        <ul className="p-2">{upcomingTasks.map((task) => <TaskRow key={task.id} task={task} />)}</ul>
                     )}
-                </div>
+                </Card>
 
-                {/* Overdue Tasks */}
                 {overdueTasks.length > 0 && (
-                    <div className="bg-white dark:bg-zinc-950  border border-red-300 dark:border-red-500 border-l-4 rounded-lg p-4">
-                        <h3 className="text-red-700 dark:text-red-400 text-sm flex items-center gap-2 mb-3">
-                            <Clock className="w-4 h-4" /> Overdue Tasks ({overdueTasks.length})
-                        </h3>
-                        <div className="space-y-2">
-                            {overdueTasks.slice(0, 5).map((task) => (
-                                <div key={task.id} className="bg-red-50 dark:bg-red-900/20 hover:bg-red-100 dark:hover:bg-red-900/30 p-3 rounded-lg transition" >
-                                    <div className="flex justify-between text-sm text-zinc-900 dark:text-white">
-                                        <span>{task.title}</span>
-                                        <span className="text-xs px-2 py-0.5 rounded bg-red-200 dark:bg-red-500 text-red-900 dark:text-red-900">
-                                            {task.type}
-                                        </span>
-                                    </div>
-                                    <p className="text-xs text-red-600 dark:text-red-300">
-                                        Due {format(task.due_date, "MMM d")}
-                                    </p>
-                                </div>
-                            ))}
-                            {overdueTasks.length > 5 && (
-                                <p className="text-xs text-zinc-500 dark:text-zinc-400 text-center">
-                                    +{overdueTasks.length - 5} more
-                                </p>
-                            )}
+                    <Card className="border-red-200 dark:border-red-500/40">
+                        <div className="flex items-center justify-between border-b border-red-200 px-5 py-3.5 dark:border-red-500/40">
+                            <h2 className="flex items-center gap-2 text-sm font-semibold text-red-700 dark:text-red-300">
+                                <AlertTriangleIcon className="size-4" aria-hidden="true" /> Overdue
+                            </h2>
+                            <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-700 dark:bg-red-500/10 dark:text-red-300">{overdueTasks.length}</span>
                         </div>
-                    </div>
+                        <ul className="p-2">
+                            {overdueTasks.slice(0, 5).map((task) => <TaskRow key={task.id} task={task} overdue />)}
+                            {overdueTasks.length > 5 && (
+                                <li className="px-3 pb-1 pt-2 text-xs text-zinc-500 dark:text-zinc-400">and {overdueTasks.length - 5} more</li>
+                            )}
+                        </ul>
+                    </Card>
                 )}
             </div>
         </div>

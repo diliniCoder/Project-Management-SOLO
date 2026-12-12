@@ -1,5 +1,10 @@
 import { format } from "date-fns";
-import { Plus, Save } from "lucide-react";
+import { UserPlus, Save } from "lucide-react";
+import { Card, CardHeader } from "./ui/Card";
+import Button from "./ui/Button";
+import Avatar from "./ui/Avatar";
+import { Badge } from "./ui/Badge";
+import { inputClass, labelClass } from "./ui/labels";
 import { useEffect, useState } from "react";
 import AddProjectMember from "./AddProjectMember";
 import { useDispatch } from "react-redux";
@@ -52,104 +57,92 @@ export default function ProjectSettings({ project }) {
         if (project) setFormData(project);
     }, [project]);
 
-    const inputClasses = "w-full px-3 py-2 rounded mt-2 border text-sm dark:bg-zinc-900 border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-zinc-300";
-
-    const cardClasses = "rounded-lg border p-6 not-dark:bg-white dark:bg-gradient-to-br dark:from-zinc-800/70 dark:to-zinc-900/50 border-zinc-300 dark:border-zinc-800";
-
-    const labelClasses = "text-sm text-zinc-600 dark:text-zinc-400";
+    const field = "space-y-1.5";
 
     return (
-        <div className="grid lg:grid-cols-2 gap-8">
-            {/* Project Details */}
-            <div className={cardClasses}>
-                <h2 className="text-lg font-medium text-zinc-900 dark:text-zinc-300 mb-4">Project Details</h2>
-                <form onSubmit={handleSubmit} className="space-y-4">
-                    {/* Name */}
-                    <div className="space-y-2">
-                        <label htmlFor="project-name" className={labelClasses}>Project Name</label>
-                        <input id="project-name" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} className={inputClasses} required />
+        <div className="grid gap-6 lg:grid-cols-5">
+            <Card className="lg:col-span-3">
+                <CardHeader title="Project details" />
+                <form onSubmit={handleSubmit} className="space-y-5 p-5">
+                    <div className={field}>
+                        <label htmlFor="project-name" className={labelClass}>Project name</label>
+                        <input id="project-name" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} className={inputClass} required />
                     </div>
 
-                    {/* Description */}
-                    <div className="space-y-2">
-                        <label htmlFor="project-description" className={labelClasses}>Description</label>
-                        <textarea id="project-description" value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} className={inputClasses + " h-24"} />
+                    <div className={field}>
+                        <label htmlFor="project-description" className={labelClass}>Description</label>
+                        <textarea id="project-description" rows={4} value={formData.description || ""} onChange={(e) => setFormData({ ...formData, description: e.target.value })} className={`${inputClass} resize-y`} />
                     </div>
 
-                    {/* Status & Priority */}
-                    <div className="grid grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                            <label htmlFor="project-status" className={labelClasses}>Status</label>
-                            <select id="project-status" value={formData.status} onChange={(e) => setFormData({ ...formData, status: e.target.value })} className={inputClasses} >
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <div className={field}>
+                            <label htmlFor="project-status" className={labelClass}>Status</label>
+                            <select id="project-status" value={formData.status} onChange={(e) => setFormData({ ...formData, status: e.target.value })} className={inputClass} >
                                 <option value="PLANNING">Planning</option>
                                 <option value="ACTIVE">Active</option>
-                                <option value="ON_HOLD">On Hold</option>
+                                <option value="ON_HOLD">On hold</option>
                                 <option value="COMPLETED">Completed</option>
                                 <option value="CANCELLED">Cancelled</option>
                             </select>
                         </div>
-
-                        <div className="space-y-2">
-                            <label htmlFor="project-priority" className={labelClasses}>Priority</label>
-                            <select id="project-priority" value={formData.priority} onChange={(e) => setFormData({ ...formData, priority: e.target.value })} className={inputClasses} >
+                        <div className={field}>
+                            <label htmlFor="project-priority" className={labelClass}>Priority</label>
+                            <select id="project-priority" value={formData.priority} onChange={(e) => setFormData({ ...formData, priority: e.target.value })} className={inputClass} >
                                 <option value="LOW">Low</option>
                                 <option value="MEDIUM">Medium</option>
                                 <option value="HIGH">High</option>
                             </select>
                         </div>
-                    </div>
-
-                    {/* Timeline */}
-                    <div className="space-y-4 grid grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                            <label htmlFor="project-start-date" className={labelClasses}>Start Date</label>
-                            <input id="project-start-date" type="date" value={formData.start_date ? format(new Date(formData.start_date), "yyyy-MM-dd") : ""} onChange={(e) => setFormData({ ...formData, start_date: e.target.value || null })} className={inputClasses} />
+                        <div className={field}>
+                            <label htmlFor="project-start-date" className={labelClass}>Start date</label>
+                            <input id="project-start-date" type="date" value={formData.start_date ? format(new Date(formData.start_date), "yyyy-MM-dd") : ""} onChange={(e) => setFormData({ ...formData, start_date: e.target.value || null })} className={inputClass} />
                         </div>
-                        <div className="space-y-2">
-                            <label htmlFor="project-end-date" className={labelClasses}>End Date</label>
-                            <input id="project-end-date" type="date" value={formData.end_date ? format(new Date(formData.end_date), "yyyy-MM-dd") : ""} onChange={(e) => setFormData({ ...formData, end_date: e.target.value || null })} className={inputClasses} />
+                        <div className={field}>
+                            <label htmlFor="project-end-date" className={labelClass}>End date</label>
+                            <input id="project-end-date" type="date" value={formData.end_date ? format(new Date(formData.end_date), "yyyy-MM-dd") : ""} onChange={(e) => setFormData({ ...formData, end_date: e.target.value || null })} className={inputClass} />
                         </div>
                     </div>
 
-                    {/* Progress */}
-                    <div className="space-y-2">
-                        <label htmlFor="project-progress" className={labelClasses}>Progress: {formData.progress}%</label>
-                        <input id="project-progress" type="range" min="0" max="100" step="5" value={formData.progress} onChange={(e) => setFormData({ ...formData, progress: Number(e.target.value) })} className="w-full accent-blue-500 dark:accent-blue-400" />
+                    <div className={field}>
+                        <div className="flex items-center justify-between">
+                            <label htmlFor="project-progress" className={labelClass}>Progress</label>
+                            <span className="text-sm font-medium tabular-nums text-zinc-900 dark:text-zinc-100">{formData.progress}%</span>
+                        </div>
+                        <input id="project-progress" type="range" min="0" max="100" step="5" value={formData.progress} onChange={(e) => setFormData({ ...formData, progress: Number(e.target.value) })} className="w-full accent-blue-600" />
                     </div>
 
-                    {/* Save Button */}
-                    <button type="submit" disabled={isSubmitting} className="ml-auto flex items-center text-sm justify-center gap-2 bg-gradient-to-br from-blue-500 to-blue-600 text-white px-4 py-2 rounded" >
-                        <Save className="size-4" /> {isSubmitting ? "Saving..." : "Save Changes"}
-                    </button>
+                    <div className="flex justify-end border-t border-zinc-200 pt-5 dark:border-zinc-800">
+                        <Button type="submit" disabled={isSubmitting}>
+                            <Save className="size-4" aria-hidden="true" /> {isSubmitting ? "Saving..." : "Save changes"}
+                        </Button>
+                    </div>
                 </form>
-            </div>
+            </Card>
 
-            {/* Team Members */}
-            <div className="space-y-6">
-                <div className={cardClasses}>
-                    <div className="flex items-center justify-between gap-4">
-                        <h2 className="text-lg font-medium text-zinc-900 dark:text-zinc-300 mb-4">
-                            Team Members <span className="text-sm text-zinc-600 dark:text-zinc-400">({project.members.length})</span>
-                        </h2>
-                        <button type="button" onClick={() => setIsDialogOpen(true)} className="p-2 rounded-lg border border-zinc-300 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800" >
-                            <Plus className="size-4 text-zinc-900 dark:text-zinc-300" />
-                        </button>
-                        <AddProjectMember isDialogOpen={isDialogOpen} setIsDialogOpen={setIsDialogOpen} />
-                    </div>
+            <Card className="self-start lg:col-span-2">
+                <CardHeader
+                    title={`Project members (${project.members.length})`}
+                    action={<Button variant="secondary" size="sm" onClick={() => setIsDialogOpen(true)}><UserPlus className="size-3.5" aria-hidden="true" /> Add</Button>}
+                />
+                <AddProjectMember isDialogOpen={isDialogOpen} setIsDialogOpen={setIsDialogOpen} />
 
-                    {/* Member List */}
-                    {project.members.length > 0 && (
-                        <div className="space-y-2 mt-2 max-h-32 overflow-y-auto">
-                            {project.members.map((member) => (
-                                <div key={member.id} className="flex items-center justify-between px-3 py-2 rounded dark:bg-zinc-800 text-sm text-zinc-900 dark:text-zinc-300" >
-                                    <span> {member?.user?.email || "Unknown"} </span>
-                                    {project.team_lead === member.user.id && <span className="px-2 py-0.5 rounded-xs ring ring-zinc-200 dark:ring-zinc-600">Team Lead</span>}
+                {project.members.length === 0 ? (
+                    <p className="px-5 py-6 text-center text-sm text-zinc-500 dark:text-zinc-400">No members yet. Add people from this workspace.</p>
+                ) : (
+                    <ul className="max-h-80 divide-y divide-zinc-200 overflow-y-auto dark:divide-zinc-800">
+                        {project.members.map((member) => (
+                            <li key={member.id} className="flex items-center gap-3 px-5 py-3">
+                                <Avatar src={member.user?.image} name={member.user?.name || member.user?.email} size="size-8" />
+                                <div className="min-w-0 flex-1">
+                                    <p className="truncate text-sm font-medium text-zinc-900 dark:text-zinc-100">{member.user?.name || member.user?.email || "Unknown"}</p>
+                                    {member.user?.name && <p className="truncate text-xs text-zinc-500 dark:text-zinc-400">{member.user.email}</p>}
                                 </div>
-                            ))}
-                        </div>
-                    )}
-                </div>
-            </div>
+                                {project.team_lead === member.user?.id && <Badge tone="blue">Team lead</Badge>}
+                            </li>
+                        ))}
+                    </ul>
+                )}
+            </Card>
         </div>
     );
 }

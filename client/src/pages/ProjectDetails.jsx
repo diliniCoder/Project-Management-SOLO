@@ -1,7 +1,12 @@
 import { useState, useEffect } from "react";
 import { useSelector } from "react-redux";
-import { useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeftIcon, PlusIcon, SettingsIcon, BarChart3Icon, CalendarIcon, FileStackIcon, ZapIcon, SparklesIcon } from "lucide-react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { ArrowLeftIcon, PlusIcon, SettingsIcon, BarChart3Icon, CalendarIcon, FileStackIcon, SparklesIcon, ListChecksIcon, CircleCheckIcon, LoaderIcon, UsersIcon, SearchXIcon } from "lucide-react";
+import Button from "../components/ui/Button";
+import { Card } from "../components/ui/Card";
+import { ProjectStatusBadge } from "../components/ui/Badge";
+import EmptyState from "../components/ui/EmptyState";
+import ProgressBar from "../components/ui/ProgressBar";
 import AIPlanGenerator from "../components/plan/AIPlanGenerator";
 import ProjectAnalytics from "../components/ProjectAnalytics";
 import ProjectSettings from "../components/ProjectSettings";
@@ -35,107 +40,99 @@ export default function ProjectDetail() {
         }
     }, [id, projects]);
 
-    const statusColors = {
-        PLANNING: "bg-zinc-200 text-zinc-900 dark:bg-zinc-600 dark:text-zinc-200",
-        ACTIVE: "bg-emerald-200 text-emerald-900 dark:bg-emerald-500 dark:text-emerald-900",
-        ON_HOLD: "bg-amber-200 text-amber-900 dark:bg-amber-500 dark:text-amber-900",
-        COMPLETED: "bg-blue-200 text-blue-900 dark:bg-blue-500 dark:text-blue-900",
-        CANCELLED: "bg-red-200 text-red-900 dark:bg-red-500 dark:text-red-900",
-    };
-
     if (!project) {
         return (
-            <div className="p-6 text-center text-zinc-900 dark:text-zinc-200">
-                <p className="text-3xl md:text-5xl mt-40 mb-10">Project not found</p>
-                <button onClick={() => navigate('/projects')} className="mt-4 px-4 py-2 rounded bg-zinc-200 text-zinc-900 hover:bg-zinc-300 dark:bg-zinc-700 dark:text-white dark:hover:bg-zinc-600" >
-                    Back to Projects
-                </button>
-            </div>
+            <Card className="mx-auto mt-10 max-w-lg">
+                <EmptyState icon={SearchXIcon} title="Project not found"
+                    text="It may have been deleted, or it belongs to another workspace."
+                    action={<Button variant="secondary" onClick={() => navigate('/projects')}><ArrowLeftIcon className="size-4" aria-hidden="true" /> Back to projects</Button>} />
+            </Card>
         );
     }
 
+    const stats = [
+        { label: "Total tasks", value: tasks.length, icon: ListChecksIcon },
+        { label: "Completed", value: tasks.filter((t) => t.status === "DONE").length, icon: CircleCheckIcon },
+        { label: "In progress", value: tasks.filter((t) => t.status === "IN_PROGRESS").length, icon: LoaderIcon },
+        { label: "Team members", value: project.members?.length || 0, icon: UsersIcon },
+    ];
+
+    const tabs = [
+        { key: "tasks", label: "Tasks", icon: FileStackIcon },
+        { key: "calendar", label: "Calendar", icon: CalendarIcon },
+        { key: "analytics", label: "Analytics", icon: BarChart3Icon },
+        { key: "plan", label: "AI Plan", icon: SparklesIcon },
+        { key: "settings", label: "Settings", icon: SettingsIcon },
+    ];
+
     return (
-        <div className="space-y-5 max-w-6xl mx-auto text-zinc-900 dark:text-white">
+        <div className="mx-auto max-w-6xl space-y-6 text-zinc-900 dark:text-white">
             {/* Header */}
-            <div className="flex max-md:flex-col gap-4 flex-wrap items-start justify-between max-w-6xl">
-                <div className="flex items-center gap-4">
-                    <button className="p-1 rounded hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-600 dark:text-zinc-400" onClick={() => navigate('/projects')}>
-                        <ArrowLeftIcon className="w-4 h-4" />
-                    </button>
-                    <div className="flex items-center gap-3">
-                        <h1 className="text-xl font-medium">{project.name}</h1>
-                        <span className={`px-2 py-1 rounded text-xs capitalize ${statusColors[project.status]}`} >
-                            {project.status.replace("_", " ")}
-                        </span>
+            <div>
+                <Link to="/projects" className="inline-flex items-center gap-1.5 rounded text-sm text-zinc-500 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-blue-600 dark:text-zinc-400 dark:hover:text-white">
+                    <ArrowLeftIcon className="size-4" aria-hidden="true" /> Projects
+                </Link>
+                <div className="mt-3 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                    <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-3">
+                            <h1 className="text-2xl font-semibold tracking-tight">{project.name}</h1>
+                            <ProjectStatusBadge value={project.status} />
+                        </div>
+                        {project.description && <p className="mt-1 max-w-2xl text-sm text-zinc-500 dark:text-zinc-400">{project.description}</p>}
+                        <div className="mt-3 flex max-w-xs items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
+                            <ProgressBar value={project.progress} label="Project progress" />
+                            <span className="whitespace-nowrap font-medium text-zinc-700 dark:text-zinc-300">{project.progress || 0}% done</span>
+                        </div>
                     </div>
+                    <Button onClick={() => setShowCreateTask(true)}>
+                        <PlusIcon className="size-4" aria-hidden="true" /> New task
+                    </Button>
                 </div>
-                <button onClick={() => setShowCreateTask(true)} className="flex items-center gap-2 px-5 py-2 text-sm rounded bg-gradient-to-br from-blue-500 to-blue-600 text-white" >
-                    <PlusIcon className="size-4" />
-                    New Task
-                </button>
             </div>
 
-            {/* Info Cards */}
-            <div className="grid grid-cols-2 sm:flex flex-wrap gap-6">
-                {[
-                    { label: "Total Tasks", value: tasks.length, color: "text-zinc-900 dark:text-white" },
-                    { label: "Completed", value: tasks.filter((t) => t.status === "DONE").length, color: "text-emerald-700 dark:text-emerald-400" },
-                    { label: "In Progress", value: tasks.filter((t) => t.status === "IN_PROGRESS").length, color: "text-amber-700 dark:text-amber-400" },
-                    { label: "Team Members", value: project.members?.length || 0, color: "text-blue-700 dark:text-blue-400" },
-                ].map((card, idx) => (
-                    <div key={idx} className=" dark:bg-gradient-to-br dark:from-zinc-800/70 dark:to-zinc-900/50 border border-zinc-200 dark:border-zinc-800 flex justify-between sm:min-w-60 p-4 py-2.5 rounded">
+            {/* Info cards */}
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+                {stats.map(({ label, value, icon: Icon }) => (
+                    <Card key={label} className="flex items-center justify-between px-4 py-3.5">
                         <div>
-                            <div className="text-sm text-zinc-600 dark:text-zinc-400">{card.label}</div>
-                            <div className={`text-2xl font-bold ${card.color}`}>{card.value}</div>
+                            <p className="text-sm text-zinc-600 dark:text-zinc-400">{label}</p>
+                            <p className="text-2xl font-semibold tracking-tight">{value}</p>
                         </div>
-                        <ZapIcon className={`size-4 ${card.color}`} />
-                    </div>
+                        <Icon className="size-5 text-zinc-400" aria-hidden="true" />
+                    </Card>
                 ))}
             </div>
 
             {/* Tabs */}
             <div>
-                <div className="inline-flex flex-wrap max-sm:grid grid-cols-3 gap-2 border border-zinc-200 dark:border-zinc-800 rounded overflow-hidden">
-                    {[
-                        { key: "tasks", label: "Tasks", icon: FileStackIcon },
-                        { key: "calendar", label: "Calendar", icon: CalendarIcon },
-                        { key: "analytics", label: "Analytics", icon: BarChart3Icon },
-                        { key: "plan", label: "AI Plan", icon: SparklesIcon },
-                        { key: "settings", label: "Settings", icon: SettingsIcon },
-                    ].map((tabItem) => (
-                        <button key={tabItem.key} onClick={() => { setActiveTab(tabItem.key); setSearchParams({ id: id, tab: tabItem.key }) }} className={`flex items-center gap-2 px-4 py-2 text-sm transition-all ${activeTab === tabItem.key ? "bg-zinc-100 dark:bg-zinc-800/80" : "hover:bg-zinc-50 dark:hover:bg-zinc-700"}`} >
-                            <tabItem.icon className="size-3.5" />
-                            {tabItem.label}
-                        </button>
-                    ))}
+                <div className="no-scrollbar -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+                    <div role="tablist" aria-label="Project sections" className="flex min-w-max gap-1 border-b border-zinc-200 dark:border-zinc-800">
+                        {tabs.map((tabItem) => {
+                            const selected = activeTab === tabItem.key;
+                            return (
+                                <button key={tabItem.key} type="button" role="tab" aria-selected={selected}
+                                    onClick={() => { setActiveTab(tabItem.key); setSearchParams({ id: id, tab: tabItem.key }) }}
+                                    className={`-mb-px flex items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-blue-600 ${selected
+                                        ? "border-blue-600 text-blue-700 dark:border-blue-400 dark:text-blue-300"
+                                        : "border-transparent text-zinc-500 hover:border-zinc-300 hover:text-zinc-900 dark:text-zinc-400 dark:hover:border-zinc-600 dark:hover:text-white"}`} >
+                                    <tabItem.icon className="size-4" aria-hidden="true" />
+                                    {tabItem.label}
+                                </button>
+                            );
+                        })}
+                    </div>
                 </div>
 
-                <div className="mt-6">
-                    {activeTab === "tasks" && (
-                        <div className=" dark:bg-zinc-900/40 rounded max-w-6xl">
-                            <ProjectTasks tasks={tasks} />
-                        </div>
-                    )}
-                    {activeTab === "analytics" && (
-                        <div className=" dark:bg-zinc-900/40 rounded max-w-6xl">
-                            <ProjectAnalytics tasks={tasks} project={project} />
-                        </div>
-                    )}
-                    {activeTab === "calendar" && (
-                        <div className=" dark:bg-zinc-900/40 rounded max-w-6xl">
-                            <ProjectCalendar tasks={tasks} />
-                        </div>
-                    )}
+                <div className="mt-6" role="tabpanel">
+                    {activeTab === "tasks" && <ProjectTasks tasks={tasks} onCreateTask={() => setShowCreateTask(true)} />}
+                    {activeTab === "analytics" && <ProjectAnalytics tasks={tasks} project={project} />}
+                    {activeTab === "calendar" && <ProjectCalendar tasks={tasks} />}
                     {activeTab === "plan" && (
                         <div className="max-w-6xl">
                             <AIPlanGenerator project={project} />
                         </div>
                     )}
-                    {activeTab === "settings" && (
-                        <div className=" dark:bg-zinc-900/40 rounded max-w-6xl">
-                            <ProjectSettings project={project} />
-                        </div>
-                    )}
+                    {activeTab === "settings" && <ProjectSettings project={project} />}
                 </div>
             </div>
 
