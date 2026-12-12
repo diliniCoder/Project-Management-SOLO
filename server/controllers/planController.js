@@ -6,18 +6,7 @@ import { computeSchedule } from "../planning/cpm.js";
 import { validatePlan } from "../planning/validate.js";
 import { draftPlan } from "../planning/llm.js";
 import { compareWbs, nextPhaseNumber } from "../planning/wbs.js";
-
-// Each user may ask the AI for at most 10 plans an hour (protects the API key's quota).
-const GENERATIONS_PER_HOUR = 10;
-const recent = new Map();
-function allowGeneration(userId) {
-    const now = Date.now();
-    const times = (recent.get(userId) || []).filter((t) => now - t < 60 * 60 * 1000);
-    if (times.length >= GENERATIONS_PER_HOUR) return false;
-    times.push(now);
-    recent.set(userId, times);
-    return true;
-}
+import { GENERATIONS_PER_HOUR, allowGeneration } from "../lib/rateLimit.js";
 
 async function projectForLead(projectId, userId) {
     const access = await projectAccess(projectId, userId, { members: true });
@@ -37,7 +26,7 @@ export const generatePlan = async (req, res) => {
     if (text.length < 30) return res.status(400).json({ message: "Describe the project in at least a couple of sentences (30+ characters)." });
     if (text.length > 4000) return res.status(400).json({ message: "Keep the project definition under 4,000 characters." });
     if (startDate && !validDate(startDate)) return res.status(400).json({ message: "startDate must be YYYY-MM-DD" });
-    if (!allowGeneration(userId)) return res.status(429).json({ message: `You can generate ${GENERATIONS_PER_HOUR} plans an hour. Try again later.` });
+    if (!(await allowGeneration(prisma, userId))) return res.status(429).json({ message: `You can generate ${GENERATIONS_PER_HOUR} plans an hour. Try again later.` });
 
     const result = await draftPlan({
         definition: text,

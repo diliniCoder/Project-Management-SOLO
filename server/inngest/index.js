@@ -2,6 +2,7 @@ import { Inngest } from "inngest";
 import { prisma } from "../config/prisma.js";
 import sendEmail from "../config/nodemailer.js";
 import { escapeHtml, mapClerkRole } from "../lib/validation.js";
+import { handOverUserData, membershipFromClerk, removeWorkspaceMember, upsertWorkspaceMember } from "../lib/membership.js";
 
 export const inngest = new Inngest({ id: "project-management" });
 
@@ -33,8 +34,10 @@ const syncUserUpdation = inngest.createFunction(
 
 const syncUserDeletion = inngest.createFunction(
   { id: "delete-user-with-clerk", triggers: { event: "clerk/user.deleted" } },
-  async ({ event }) => {
-    await prisma.user.deleteMany({ where: { id: event.data.id } });
+  async ({ event, step }) => {
+    // Hand their workspaces, projects and tasks to teammates first, so the team keeps its work.
+    await step.run("hand-over-work", () => handOverUserData(prisma, event.data.id));
+    await step.run("delete-user", () => prisma.user.deleteMany({ where: { id: event.data.id } }));
   }
 );
 
@@ -87,6 +90,25 @@ const syncWorkspaceMemberCreation = inngest.createFunction(
       create: { userId: data.user_id, workspaceId: data.organization_id, role },
       update: { role },
     });
+  }
+);
+
+// Members added straight from Clerk (not only by invitation) and role changes.
+const syncWorkspaceMembershipUpsert = inngest.createFunction(
+  {
+    id: "sync-workspace-membership-from-clerk",
+    triggers: [{ event: "clerk/organizationMembership.created" }, { event: "clerk/organizationMembership.updated" }],
+  },
+  async ({ event }) => {
+    await upsertWorkspaceMember(prisma, membershipFromClerk(event.data));
+  }
+);
+
+// Removed from a workspace in Clerk: they lose access in PlanWise too.
+const syncWorkspaceMembershipDeletion = inngest.createFunction(
+  { id: "remove-workspace-member-with-clerk", triggers: { event: "clerk/organizationMembership.deleted" } },
+  async ({ event }) => {
+    await removeWorkspaceMember(prisma, membershipFromClerk(event.data));
   }
 );
 
@@ -146,5 +168,7 @@ export const functions = [
   syncWorkspaceUpdation,
   syncWorkspaceDeletion,
   syncWorkspaceMemberCreation,
+  syncWorkspaceMembershipUpsert,
+  syncWorkspaceMembershipDeletion,
   sendTaskAssignmentEmail,
 ];
