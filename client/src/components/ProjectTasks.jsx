@@ -1,10 +1,10 @@
 import { format } from "date-fns";
 import toast from "react-hot-toast";
 import { useDispatch } from "react-redux";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { deleteTask, updateTask } from "../features/workspaceSlice";
-import { Bug, CalendarIcon, GitCommit, ListChecksIcon, MessageSquare, PlusIcon, SearchIcon, Square, Trash2Icon, XIcon, Zap } from "lucide-react";
+import { Bug, CalendarIcon, Columns3Icon, GitCommit, ListIcon, ListChecksIcon, MessageSquare, PlusIcon, SearchIcon, Square, Trash2Icon, XIcon, Zap } from "lucide-react";
 import Button from "./ui/Button";
 import Dialog from "./ui/Dialog";
 import EmptyState from "./ui/EmptyState";
@@ -22,6 +22,12 @@ const typeIcons = {
     OTHER: { icon: MessageSquare, color: "text-amber-600 dark:text-amber-400" },
 };
 
+const boardColumns = [
+    { status: "TODO", label: "To do", dot: "bg-zinc-400" },
+    { status: "IN_PROGRESS", label: "In progress", dot: "bg-amber-500" },
+    { status: "DONE", label: "Done", dot: "bg-emerald-500" },
+];
+
 const ProjectTasks = ({ tasks, onCreateTask }) => {
     const {getToken} = useAuth()
     const dispatch = useDispatch();
@@ -30,6 +36,10 @@ const ProjectTasks = ({ tasks, onCreateTask }) => {
     const [isDeleting, setIsDeleting] = useState(false);
     const [confirmOpen, setConfirmOpen] = useState(false);
     const [savingIds, setSavingIds] = useState([]); // tasks whose status is being saved
+    // List or board view; remembered on this device.
+    const [view, setView] = useState(() => (typeof localStorage !== "undefined" && localStorage.getItem("planwise:taskView")) || "list");
+    useEffect(() => { localStorage.setItem("planwise:taskView", view); }, [view]);
+    const [dragOver, setDragOver] = useState(null);
 
     const [filters, setFilters] = useState({
         status: "",
@@ -161,6 +171,14 @@ const ProjectTasks = ({ tasks, onCreateTask }) => {
         <div className="space-y-4">
             {/* Filters and bulk actions */}
             <div className="flex flex-wrap items-center gap-3">
+                <div role="group" aria-label="Task view" className="inline-flex rounded-md border border-zinc-300 bg-white p-0.5 dark:border-zinc-700 dark:bg-zinc-900">
+                    {[{ id: "list", label: "List", icon: ListIcon }, { id: "board", label: "Board", icon: Columns3Icon }].map(({ id, label, icon: Icon }) => (
+                        <button key={id} type="button" aria-pressed={view === id} onClick={() => setView(id)}
+                            className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-sm font-medium transition-colors ${view === id ? "bg-brand text-white shadow-sm" : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-white"}`}>
+                            <Icon className="size-3.5" aria-hidden="true" /> {label}
+                        </button>
+                    ))}
+                </div>
                 {Object.keys(filterOptions).map((name) => (
                     <select key={name} name={name} aria-label={`Filter by ${name}`} value={filters[name]} onChange={handleFilterChange} className={`${inputClass} w-auto py-1.5`} >
                         {filterOptions[name].map((opt) => (
@@ -186,6 +204,66 @@ const ProjectTasks = ({ tasks, onCreateTask }) => {
             {filteredTasks.length === 0 ? (
                 <div className="rounded-lg border border-dashed border-zinc-300 dark:border-zinc-700">
                     <EmptyState icon={SearchIcon} title="No tasks match these filters" action={<Button variant="secondary" onClick={resetFilters}>Clear filters</Button>} compact />
+                </div>
+            ) : view === "board" ? (
+                <div className="grid gap-4 md:grid-cols-3">
+                    {boardColumns.map((col) => {
+                        const colTasks = filteredTasks.filter((t) => t.status === col.status);
+                        return (
+                            <section key={col.status} aria-label={`${col.label}, ${colTasks.length} tasks`}
+                                onDragOver={(e) => { e.preventDefault(); setDragOver(col.status); }}
+                                onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDragOver(null); }}
+                                onDrop={(e) => {
+                                    e.preventDefault();
+                                    setDragOver(null);
+                                    const id = e.dataTransfer.getData("text/plain");
+                                    const task = filteredTasks.find((t) => t.id === id);
+                                    if (task && task.status !== col.status) handleStatusChange(id, col.status);
+                                }}
+                                className={`flex min-h-48 flex-col rounded-xl border bg-zinc-50 p-3 transition-colors dark:bg-zinc-900/60 ${dragOver === col.status ? "border-blue-400 bg-blue-50/60 dark:border-blue-500/60 dark:bg-blue-500/5" : "border-zinc-200 dark:border-zinc-800"}`}>
+                                <header className="mb-3 flex items-center gap-2 px-1">
+                                    <span className={`size-2 rounded-full ${col.dot}`} aria-hidden="true" />
+                                    <h3 className="text-sm font-semibold text-zinc-800 dark:text-zinc-100">{col.label}</h3>
+                                    <span className="ml-auto rounded-full bg-white px-2 py-0.5 text-xs font-medium text-zinc-500 ring-1 ring-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:ring-zinc-700">{colTasks.length}</span>
+                                </header>
+                                <ul className="flex flex-1 flex-col gap-2.5">
+                                    {colTasks.map((task) => {
+                                        const { icon: Icon, color } = typeIcons[task.type] || {};
+                                        return (
+                                            <li key={task.id} draggable={!savingIds.includes(task.id)}
+                                                onDragStart={(e) => { e.dataTransfer.setData("text/plain", task.id); e.dataTransfer.effectAllowed = "move"; }}
+                                                className={`group cursor-grab rounded-lg border border-zinc-200 bg-white p-3 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md active:cursor-grabbing dark:border-zinc-700 dark:bg-zinc-900 ${savingIds.includes(task.id) ? "opacity-50" : ""}`}>
+                                                <div className="flex items-start gap-2">
+                                                    {Icon && <Icon className={`mt-0.5 size-3.5 shrink-0 ${color}`} aria-hidden="true" />}
+                                                    <button type="button" onClick={() => openTask(task)} className="min-w-0 text-left text-sm font-medium text-zinc-900 hover:text-blue-700 dark:text-zinc-100 dark:hover:text-blue-300">
+                                                        {task.title}
+                                                    </button>
+                                                </div>
+                                                <div className="mt-3 flex flex-wrap items-center gap-2">
+                                                    <PriorityBadge value={task.priority} />
+                                                    <span className={`inline-flex items-center gap-1 text-xs ${isOverdue(task) ? "font-medium text-red-600 dark:text-red-400" : "text-zinc-500 dark:text-zinc-400"}`}>
+                                                        <CalendarIcon className="size-3" aria-hidden="true" /> {dueText(task)}
+                                                    </span>
+                                                    <span className="ml-auto" title={task.assignee?.name || "Unassigned"}>
+                                                        <Avatar src={task.assignee?.image} name={task.assignee?.name} size="size-6" />
+                                                    </span>
+                                                </div>
+                                                {/* Keyboard and touch users move a card with this instead of dragging */}
+                                                <div className="mt-3 border-t border-zinc-100 pt-2.5 dark:border-zinc-800">
+                                                    {statusSelect(task, "w-full py-0.5 text-xs")}
+                                                </div>
+                                            </li>
+                                        );
+                                    })}
+                                    {colTasks.length === 0 && (
+                                        <li className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-zinc-300 p-4 text-center text-xs text-zinc-400 dark:border-zinc-700">
+                                            Drag a task here
+                                        </li>
+                                    )}
+                                </ul>
+                            </section>
+                        );
+                    })}
                 </div>
             ) : (
                 <>

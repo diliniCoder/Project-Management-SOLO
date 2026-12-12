@@ -12,7 +12,7 @@ const menuItems = [
     { name: 'Team', href: '/team', icon: UsersIcon },
 ]
 
-const itemClass = 'flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-blue-600'
+const itemClass = 'relative flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-blue-300'
 
 const Sidebar = ({ isSidebarOpen, setIsSidebarOpen }) => {
 
@@ -41,11 +41,12 @@ const Sidebar = ({ isSidebarOpen, setIsSidebarOpen }) => {
             {isSidebarOpen && <div className='fixed inset-0 z-20 bg-zinc-950/40 sm:hidden' aria-hidden='true' />}
 
             <aside ref={sidebarRef} aria-label='Main menu'
-                className={`z-30 flex h-screen w-68 shrink-0 flex-col border-r border-zinc-200 bg-white transition-[left] duration-200 dark:border-zinc-800 dark:bg-zinc-900 max-sm:fixed max-sm:top-0 ${isSidebarOpen ? 'max-sm:left-0' : 'max-sm:-left-full'}`}>
+                className={`sidebar-navy dark z-30 flex h-screen w-68 shrink-0 flex-col bg-brand-dark text-zinc-300 transition-[left] duration-200 max-sm:fixed max-sm:top-0 ${isSidebarOpen ? 'max-sm:left-0' : 'max-sm:-left-full'}`}>
 
-                {/* Brand, same wordmark as the welcome page */}
-                <div className='flex h-14 items-center px-6'>
-                    <span className='text-lg font-semibold tracking-tight text-brand dark:text-blue-300'>PlanWise</span>
+                {/* Brand: the wordmark from the welcome page, in white on the navy panel */}
+                <div className='flex h-16 items-center gap-2.5 px-6'>
+                    <span className='grid size-8 place-items-center rounded-lg bg-white/10 text-sm font-bold text-white ring-1 ring-white/15' aria-hidden='true'>P</span>
+                    <span className='text-lg font-semibold tracking-tight text-white'>PlanWise</span>
                 </div>
 
                 <WorkspaceDropdown />
@@ -55,13 +56,13 @@ const Sidebar = ({ isSidebarOpen, setIsSidebarOpen }) => {
                         {menuItems.map((item) => (
                             <NavLink to={item.href} key={item.name} end={item.href === '/'}
                                 className={({ isActive }) => `${itemClass} ${isActive
-                                    ? 'bg-blue-50 font-medium text-brand dark:bg-blue-500/10 dark:text-blue-300'
-                                    : 'text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white'}`}>
+                                    ? 'bg-white/10 font-medium text-white before:absolute before:inset-y-1.5 before:left-0 before:w-1 before:rounded-r before:bg-blue-300'
+                                    : 'text-zinc-300 hover:bg-white/5 hover:text-white'}`}>
                                 <item.icon className='size-4' aria-hidden='true' />
                                 {item.name}
                             </NavLink>
                         ))}
-                        <button type='button' onClick={() => openUserProfile()} className={`${itemClass} text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white`}>
+                        <button type='button' onClick={() => openUserProfile()} className={`${itemClass} text-zinc-300 hover:bg-white/5 hover:text-white`}>
                             <SettingsIcon className='size-4' aria-hidden='true' />
                             Account settings
                         </button>
