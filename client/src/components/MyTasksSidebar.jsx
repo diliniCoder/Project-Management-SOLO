@@ -1,8 +1,11 @@
 import { useMemo, useState } from 'react';
-import { CheckSquareIcon, ChevronDownIcon, ChevronRightIcon } from 'lucide-react';
+import { CheckSquareIcon, ChevronRightIcon } from 'lucide-react';
 import { useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
 import { useUser } from '@clerk/clerk-react';
+import { taskStatus } from './ui/labels';
+
+const statusDot = { TODO: 'bg-zinc-400', IN_PROGRESS: 'bg-amber-500', DONE: 'bg-emerald-500' };
 
 function MyTasksSidebar() {
 
@@ -14,19 +17,6 @@ function MyTasksSidebar() {
 
     const toggleMyTasks = () => setShowMyTasks(prev => !prev);
 
-    const getTaskStatusColor = (status) => {
-        switch (status) {
-            case 'DONE':
-                return 'bg-green-500';
-            case 'IN_PROGRESS':
-                return 'bg-yellow-500';
-            case 'TODO':
-                return 'bg-gray-500 dark:bg-zinc-500';
-            default:
-                return 'bg-gray-400 dark:bg-zinc-400';
-        }
-    };
-
     const userId = user?.id || '';
     const myTasks = useMemo(() => {
         if (!userId || !currentWorkspace) return [];
@@ -35,7 +25,6 @@ function MyTasksSidebar() {
         );
     }, [currentWorkspace, userId]);
 
-            
     return (
         <div className="mt-6 px-3">
             <button
@@ -43,48 +32,38 @@ function MyTasksSidebar() {
                 onClick={toggleMyTasks}
                 aria-expanded={showMyTasks}
                 aria-controls="my-tasks-list"
-                className="w-full flex items-center justify-between px-3 py-2 rounded-lg cursor-pointer hover:bg-gray-100 dark:hover:bg-zinc-800"
+                className="flex w-full items-center justify-between rounded-md px-3 py-2 text-zinc-700 transition-colors hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-blue-600 dark:text-zinc-300 dark:hover:bg-zinc-800"
             >
-                <div className="flex items-center gap-2">
-                    <CheckSquareIcon className="w-4 h-4 text-gray-500 dark:text-zinc-400" />
-                    <h3 className="text-sm font-medium text-gray-700 dark:text-zinc-300">My Tasks</h3>
-                    <span className="bg-gray-200 dark:bg-zinc-700 text-gray-700 dark:text-zinc-300 text-xs px-2 py-0.5 rounded">
+                <span className="flex items-center gap-3">
+                    <CheckSquareIcon className="size-4" aria-hidden="true" />
+                    <span className="text-sm">My tasks</span>
+                    <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
                         {myTasks.length}
                     </span>
-                </div>
-                {showMyTasks ? (
-                    <ChevronDownIcon className="w-4 h-4 text-gray-500 dark:text-zinc-400" />
-                ) : (
-                    <ChevronRightIcon className="w-4 h-4 text-gray-500 dark:text-zinc-400" />
-                )}
+                </span>
+                <ChevronRightIcon className={`size-4 text-zinc-400 transition-transform ${showMyTasks ? "rotate-90" : ""}`} aria-hidden="true" />
             </button>
 
             {showMyTasks && (
-                <div id="my-tasks-list" className="mt-2 pl-2">
-                    <div className="space-y-1">
-                        {myTasks.length === 0 ? (
-                            <div className="px-3 py-2 text-xs text-gray-500 dark:text-zinc-500 text-center">
-                                No tasks assigned
-                            </div>
-                        ) : (
-                            myTasks.map((task) => (
-                                <Link key={task.id} to={`/taskDetails?projectId=${task.projectId}&taskId=${task.id}`} className="w-full rounded-lg transition-all duration-200 text-gray-700 dark:text-zinc-300 hover:bg-gray-100 dark:hover:bg-zinc-800 hover:text-black dark:hover:text-white" >
-                                    <div className="flex items-center gap-2 px-3 py-2 w-full min-w-0">
-                                        <div className={`w-2 h-2 rounded-full ${getTaskStatusColor(task.status)} flex-shrink-0`} />
-                                        <div className="flex-1 min-w-0">
-                                            <p className="text-xs font-medium truncate">
-                                                {task.title}
-                                            </p>
-                                            <p className="text-xs text-gray-500 dark:text-zinc-500 lowercase">
-                                                {task.status.replace('_', ' ')}
-                                            </p>
-                                        </div>
-                                    </div>
+                <ul id="my-tasks-list" className="mt-1 space-y-0.5 pl-4">
+                    {myTasks.length === 0 ? (
+                        <li className="px-3 py-2 text-xs text-zinc-500 dark:text-zinc-400">
+                            Nothing is assigned to you yet
+                        </li>
+                    ) : (
+                        myTasks.map((task) => (
+                            <li key={task.id}>
+                                <Link to={`/taskDetails?projectId=${task.projectId}&taskId=${task.id}`} className="flex min-w-0 items-center gap-2.5 rounded-md px-3 py-1.5 text-zinc-700 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white">
+                                    <span className={`size-2 shrink-0 rounded-full ${statusDot[task.status] || "bg-zinc-400"}`} aria-hidden="true" />
+                                    <span className="min-w-0 flex-1">
+                                        <span className="block truncate text-xs font-medium">{task.title}</span>
+                                        <span className="block text-xs text-zinc-500 dark:text-zinc-400">{taskStatus[task.status]?.label || task.status}</span>
+                                    </span>
                                 </Link>
-                            ))
-                        )}
-                    </div>
-                </div>
+                            </li>
+                        ))
+                    )}
+                </ul>
             )}
         </div>
     );
