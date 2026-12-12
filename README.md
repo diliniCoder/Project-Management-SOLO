@@ -51,6 +51,20 @@ cd client && npm run lint
 | Comment | Project members, lead, admin, assignee |
 | View projects, tasks, comments, schedule | Anyone in the workspace |
 
+## Security
+- **Membership follows Clerk.** Clerk sends webhooks (through Inngest) when someone joins, changes role or is removed
+  from an organisation, and the server updates its own copy, so a removed member loses access straight away.
+  In the Clerk dashboard the webhook must include `organizationMembership.created`, `.updated` and `.deleted`.
+- **Deleting an account keeps the team's work.** Before a user is deleted, the workspaces they own, the projects they
+  lead and the tasks assigned to them are handed to a teammate (an admin first).
+- **AI plan limit.** Each user can generate 10 plans an hour. The count is stored in the database (`PlanGeneration`),
+  so it holds across all serverless instances.
+- **Headers.** The website forbids being shown inside another site's frame (clickjacking) and the API sends `nosniff`
+  and `no-referrer`. CORS only allows `CLIENT_URL`.
+- **Going to production.** The live demo uses Clerk development keys. For real users, create a Clerk production
+  instance (it needs your own domain) and replace `CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` and
+  `VITE_CLERK_PUBLISHABLE_KEY`.
+
 ## API (all routes need a Clerk session)
 `GET /api/workspaces` · `POST /api/workspaces/add-member` · `POST /api/projects` · `PUT /api/projects` ·
 `POST /api/projects/:projectId/addMember` · `POST /api/tasks` · `PUT /api/tasks/:id` · `POST /api/tasks/delete` ·

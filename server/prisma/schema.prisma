@@ -177,3 +177,12 @@ model Comment {
 
     @@index([taskId])
 }
+
+// One row per AI plan request, so the hourly limit holds across every server instance.
+model PlanGeneration {
+    id        String   @id @default(uuid())
+    userId    String
+    createdAt DateTime @default(now())
+
+    @@index([userId, createdAt])
+}
