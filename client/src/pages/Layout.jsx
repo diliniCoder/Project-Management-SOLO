@@ -5,7 +5,7 @@ import { Outlet } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
 import { loadTheme } from '../features/themeSlice'
 import { fetchWorkspaces } from '../features/workspaceSlice'
-import { Loader2Icon, CloudOffIcon } from 'lucide-react'
+import { CloudOffIcon } from 'lucide-react'
 import Button from '../components/ui/Button'
 import {useUser, useAuth, SignIn, CreateOrganization} from '@clerk/clerk-react'
 
@@ -37,12 +37,24 @@ const Layout = () => {
         )
         }
 
-    // Full-screen spinner only for the first load; later refreshes keep the page on screen.
+    // Page-shaped placeholders only for the first load; later refreshes keep the page on screen.
     if (loading && workspaces.length === 0) return (
-        <div className='flex h-screen flex-col items-center justify-center gap-3 bg-white dark:bg-zinc-950' role='status'>
-            <span className='text-lg font-semibold tracking-tight text-brand dark:text-blue-300'>PlanWise</span>
-            <Loader2Icon className="size-6 animate-spin text-blue-600" aria-hidden="true" />
+        <div className='flex h-screen bg-white dark:bg-zinc-950' role='status'>
             <span className='sr-only'>Loading your workspaces</span>
+            <div className='hidden w-68 shrink-0 flex-col gap-3 bg-brand-dark p-6 sm:flex' aria-hidden='true'>
+                <span className='mb-4 text-lg font-semibold tracking-tight text-white'>PlanWise</span>
+                {[0, 1, 2, 3].map((i) => <div key={i} className='h-8 rounded-md bg-white/10' />)}
+            </div>
+            <div className='flex-1 space-y-6 p-6 xl:px-16 xl:py-10' aria-hidden='true'>
+                <div className='skeleton h-36 w-full rounded-2xl' />
+                <div className='grid grid-cols-2 gap-4 lg:grid-cols-4'>
+                    {[0, 1, 2, 3].map((i) => <div key={i} className='skeleton h-32 rounded-xl' />)}
+                </div>
+                <div className='grid gap-6 lg:grid-cols-3'>
+                    <div className='skeleton h-72 rounded-xl lg:col-span-2' />
+                    <div className='skeleton h-72 rounded-xl' />
+                </div>
+            </div>
         </div>
     )
 
