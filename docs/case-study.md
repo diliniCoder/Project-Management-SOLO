@@ -19,7 +19,7 @@ Breakdown Structure (WBS), a dependency network and a Gantt chart. This is usual
 it takes hours, and mistakes in dependencies (missing links, loops) make the schedule wrong. Large
 language models (LLMs) can draft a task list quickly, but an LLM's draft plan can contain
 mistakes, such as unknown tasks, bad durations or dependency loops, so PlanWise checks every draft
-before the lead sees it, and their output can contain invented or inconsistent details.
+before the lead sees it.
 
 **Problem statement (one line):** *Project leads spend hours turning a project idea into a
 schedule by hand, and AI tools that draft plans cannot be trusted to schedule correctly on their
