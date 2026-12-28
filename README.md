@@ -5,6 +5,8 @@ extended with an **AI Plan Generator**: describe a project in plain language and
 Work Breakdown Structure, a dependency network, the critical path and a Gantt chart, which the
 project lead reviews and edits before saving it as real tasks.
 
+**Case study (simulation):** [Business analysis of this project](docs/case-study.md)
+
 ## What makes it different
 
 | Feature | How it works |
